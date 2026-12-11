@@ -22,6 +22,13 @@ const pauseOverlay = document.getElementById("pause-overlay");
 const btnPauseResume = document.getElementById("btn-pause-resume");
 const btnPauseRestart = document.getElementById("btn-pause-restart");
 const btnPauseMenu = document.getElementById("btn-pause-menu");
+const movelistP1Tag = document.getElementById("movelist-p1-tag");
+const movelistP1Title = document.getElementById("movelist-p1-title");
+const movelistP1List = document.getElementById("movelist-p1-list");
+const movelistP2Tag = document.getElementById("movelist-p2-tag");
+const movelistP2Title = document.getElementById("movelist-p2-title");
+const movelistP2List = document.getElementById("movelist-p2-list");
+const movelistTip = document.getElementById("movelist-tip");
 
 const pregameModal = document.getElementById("pregame-modal");
 const screenLoading = document.getElementById("screen-loading");
@@ -366,6 +373,7 @@ function updateLobbyUI() {
 
   btnReadyFight.disabled = !net.peerJoined;
   btnReadyFight.textContent = net.myReady ? "取消準備" : "準備開戰！";
+  if (typeof updateMovelistUI === "function") updateMovelistUI();
 }
 
 function sendNet(obj) {
@@ -765,6 +773,111 @@ function updateTouchSkillLabels() {
     const btn = touchControlsEl.querySelector(`.tbtn[data-action="${act}"]`);
     if (btn) btn.innerHTML = `${title}<span>${sub}</span>`;
   }
+  updateMovelistUI();
+}
+
+function renderHeroMovelistItems(heroId, keys) {
+  const m = MOVE_DATA[heroId];
+  if (heroId === "spidey") {
+    return [
+      `${keys.move} 移動　${keys.jump} 高跳（二段跳＋長按滑翔飛行）　${keys.block} 防禦（72% 減傷）`,
+      `${keys.light} ${m.light.name}（10 傷害 · ${m.light.cooldown}s）　${keys.heavy} ${m.heavy.name}（16 傷害 · 空中 +15%）`,
+      `${keys.special} ${m.special.name}（15 傷害 · 減速 · ${m.special.cooldown}s）　${keys.super} ${m.super.name}（32 傷害 · 100% 氣力）`,
+    ];
+  }
+  return [
+    `${keys.move} 移動　${keys.jump} 高跳（背面奇襲 +20%）　${keys.block} 舉盾防禦（85% 減傷 · 擋招蓄能 +20%）`,
+    `${keys.light} ${m.light.name}（10 傷害 · ${m.light.cooldown}s）　${keys.heavy} ${m.heavy.name}（16 傷害 · 吃盾能加成）`,
+    `${keys.special} ${m.special.name}（15+5 傷害 · 迴旋飛盾 · ${m.special.cooldown}s）　${keys.super} ${m.super.name}（32 傷害 · 100% 氣力）`,
+  ];
+}
+
+function updateMovelistUI() {
+  if (!movelistP1List || !movelistP2List) return;
+  const heroLabel = { spidey: "蜘蛛人", cap: "美國隊長" };
+  const heroPerk = { spidey: "機動飛行型", cap: "盾牌防禦型" };
+
+  const p1Id = net.active ? (net.role === "host" ? net.myHero : net.peerHero) : p1Hero;
+  const p2Id = net.active ? (net.role === "host" ? net.peerHero : net.myHero) : p2HeroOverride;
+
+  const p1Keys = {
+    move: "<kbd>A</kbd> <kbd>D</kbd>",
+    jump: "<kbd>W</kbd>",
+    block: "<kbd>S</kbd>",
+    light: "<kbd>F</kbd>",
+    heavy: "<kbd>G</kbd>",
+    special: "<kbd>H</kbd>",
+    super: "<kbd>R</kbd>",
+  };
+  const p2Keys = {
+    move: "<kbd>←</kbd> <kbd>→</kbd>",
+    jump: "<kbd>↑</kbd>",
+    block: "<kbd>↓</kbd>",
+    light: "<kbd>J</kbd> / <kbd>1</kbd>",
+    heavy: "<kbd>K</kbd> / <kbd>2</kbd>",
+    special: "<kbd>L</kbd> / <kbd>3</kbd>",
+    super: "<kbd>U</kbd> / <kbd>0</kbd>",
+  };
+  const guestKeys = {
+    move: "<kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd>",
+    jump: "<kbd>W</kbd> / <kbd>↑</kbd>",
+    block: "<kbd>S</kbd> / <kbd>↓</kbd>",
+    light: "<kbd>F</kbd> / <kbd>J</kbd>",
+    heavy: "<kbd>G</kbd> / <kbd>K</kbd>",
+    special: "<kbd>H</kbd> / <kbd>L</kbd>",
+    super: "<kbd>R</kbd> / <kbd>U</kbd>",
+  };
+  const passiveBadges = {
+    move: "自動走位",
+    jump: "高跳／跳背",
+    block: "舉盾／防禦",
+    light: "普攻",
+    heavy: "重擊",
+    special: "必殺技",
+    super: "超必殺",
+  };
+
+  // Left card: 1P
+  if (movelistP1Tag) {
+    movelistP1Tag.textContent = net.active && net.role === "guest" ? "1P 房主" : "1P 操控";
+  }
+  if (movelistP1Title) {
+    movelistP1Title.textContent = net.active && net.role === "guest"
+      ? `${heroLabel[p1Id]}（${heroPerk[p1Id]} · 房主角色）`
+      : `${heroLabel[p1Id]}（${heroPerk[p1Id]} · 鍵盤左側 / 觸控手把）`;
+  }
+  const p1Lines = renderHeroMovelistItems(p1Id, net.active && net.role === "guest" ? passiveBadges : p1Keys);
+  movelistP1List.innerHTML = p1Lines.map((line) => `<li>${line}</li>`).join("");
+
+  // Right card: 2P or AI
+  let rightKeys = p2Keys;
+  if (net.active) {
+    if (net.role === "guest") {
+      if (movelistP2Tag) movelistP2Tag.textContent = "2P 你";
+      if (movelistP2Title) movelistP2Title.textContent = `${heroLabel[p2Id]}（${heroPerk[p2Id]} · 你的操控 / 觸控手把）`;
+      rightKeys = guestKeys;
+    } else {
+      if (movelistP2Tag) movelistP2Tag.textContent = "2P 好友";
+      if (movelistP2Title) movelistP2Title.textContent = `${heroLabel[p2Id]}（${heroPerk[p2Id]} · 好友連線角色）`;
+      rightKeys = passiveBadges;
+    }
+  } else if (aiEnabled) {
+    if (movelistP2Tag) movelistP2Tag.textContent = "電腦 AI";
+    if (movelistP2Title) movelistP2Title.textContent = `${heroLabel[p2Id]}（${heroPerk[p2Id]} · 電腦出戰技能）`;
+    rightKeys = passiveBadges;
+  } else {
+    if (movelistP2Tag) movelistP2Tag.textContent = "2P 操控";
+    if (movelistP2Title) movelistP2Title.textContent = `${heroLabel[p2Id]}（${heroPerk[p2Id]} · 鍵盤右側）`;
+    rightKeys = p2Keys;
+  }
+  const p2Lines = renderHeroMovelistItems(p2Id, rightKeys);
+  movelistP2List.innerHTML = p2Lines.map((line) => `<li>${line}</li>`).join("");
+
+  if (movelistTip) {
+    const p2Who = net.active ? "2P" : (aiEnabled ? "電腦" : "2P");
+    const mirrorNote = p1Id === p2Id ? " · 鏡像對決已啟用異色戰衣區分！" : "";
+    movelistTip.innerHTML = `💡 目前對戰：<strong>1P ${heroLabel[p1Id]} VS ${p2Who} ${heroLabel[p2Id]}</strong>${mirrorNote}；停戰 2.6 秒自動回血；按 <kbd>P</kbd> / <kbd>Esc</kbd> 或「⏸ 暫停」可隨時暫停！`;
+  }
 }
 
 const PREVENT_SCROLL_CODES = new Set([
@@ -837,6 +950,7 @@ function updateLocalSelectUI() {
   if (mirrorHintEl) {
     mirrorHintEl.classList.toggle("hidden", p1Hero !== p2HeroOverride);
   }
+  updateMovelistUI();
 }
 
 if (screenLocalSelect) {
@@ -1335,6 +1449,7 @@ function resetRound(keepWins = true) {
   gameState.phaseTimer = 1.95;
   gameState.bannerText = gameState.round === 3 ? "FINAL ROUND" : `ROUND ${gameState.round}`;
   syncPauseUI();
+  if (typeof updateMovelistUI === "function") updateMovelistUI();
   startBgm();
   duckBgm(false);
   sfx.roundStart();
