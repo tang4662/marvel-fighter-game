@@ -602,6 +602,7 @@ function buildSnapshot() {
     moveElapsed: Math.round(f.moveElapsed * 1000) / 1000,
     hasShield: f.hasShield,
     shieldChargedTimer: Math.round(f.shieldChargedTimer * 100) / 100,
+    spiderSenseTimer: Math.round((f.spiderSenseTimer || 0) * 100) / 100,
     slowTimer: Math.round(f.slowTimer * 100) / 100,
     isRegening: f.isRegening,
     isGliding: f.isGliding,
@@ -659,6 +660,7 @@ function applySnapshotFromHost(snap) {
     target.moveElapsed = src.moveElapsed;
     target.hasShield = src.hasShield;
     target.shieldChargedTimer = src.shieldChargedTimer;
+    target.spiderSenseTimer = src.spiderSenseTimer || 0;
     target.slowTimer = src.slowTimer;
     target.isRegening = src.isRegening;
     target.isGliding = src.isGliding;
@@ -780,15 +782,15 @@ function renderHeroMovelistItems(heroId, keys) {
   const m = MOVE_DATA[heroId];
   if (heroId === "spidey") {
     return [
-      `${keys.move} 移動　${keys.jump} 高跳（二段跳＋長按滑翔飛行）　${keys.block} 防禦（72% 減傷）`,
-      `${keys.light} ${m.light.name}（10 傷害 · ${m.light.cooldown}s）　${keys.heavy} ${m.heavy.name}（16 傷害 · 空中 +15%）`,
-      `${keys.special} ${m.special.name}（15 傷害 · 減速 · ${m.special.cooldown}s）　${keys.super} ${m.super.name}（32 傷害 · 100% 氣力）`,
+      `${keys.move} 移動　${keys.jump} 高跳（二段跳＋長按滑翔飛行）　${keys.block} 感應防禦（79% 減傷 · 擋招反擊 +15%）`,
+      `${keys.light} ${m.light.name}（${m.light.damage} 傷害 · ${m.light.cooldown}s）　${keys.heavy} ${m.heavy.name}（${m.heavy.damage} 傷害 · 空中 +15%）`,
+      `${keys.special} ${m.special.name}（${m.special.damage} 傷害 · 減速 · ${m.special.cooldown}s）　${keys.super} ${m.super.name}（${m.super.damage} 傷害 · 100% 氣力）`,
     ];
   }
   return [
     `${keys.move} 移動　${keys.jump} 高跳（背面奇襲 +20%）　${keys.block} 舉盾防禦（85% 減傷 · 擋招蓄能 +20%）`,
-    `${keys.light} ${m.light.name}（10 傷害 · ${m.light.cooldown}s）　${keys.heavy} ${m.heavy.name}（16 傷害 · 吃盾能加成）`,
-    `${keys.special} ${m.special.name}（15+5 傷害 · 迴旋飛盾 · ${m.special.cooldown}s）　${keys.super} ${m.super.name}（32 傷害 · 100% 氣力）`,
+    `${keys.light} ${m.light.name}（${m.light.damage} 傷害 · ${m.light.cooldown}s）　${keys.heavy} ${m.heavy.name}（${m.heavy.damage} 傷害 · 吃盾能加成）`,
+    `${keys.special} ${m.special.name}（${m.special.damage}+5 傷害 · 迴旋飛盾 · ${m.special.cooldown}s）　${keys.super} ${m.super.name}（${m.super.damage} 傷害 · 100% 氣力）`,
   ];
 }
 
@@ -1162,14 +1164,14 @@ const MOVE_DATA = {
       shortName: "連拳",
       name: "蜘蛛連擊拳",
       cooldown: 0.45,
-      startup: 0.07,
+      startup: 0.06,
       active: 0.14,
       recovery: 0.13,
       damage: 10,
       knockbackX: 180,
       knockbackY: -90,
-      range: 108,
-      dashVx: 240,
+      range: 112,
+      dashVx: 245,
       meterGain: 15,
       pose: "spidey_kick",
       heavy: false,
@@ -1183,11 +1185,11 @@ const MOVE_DATA = {
       startup: 0.12,
       active: 0.24,
       recovery: 0.19,
-      damage: 16,
-      knockbackX: 360,
+      damage: 17,
+      knockbackX: 365,
       knockbackY: -220,
-      range: 122,
-      dashVx: 400,
+      range: 124,
+      dashVx: 410,
       jumpVy: -360,
       meterGain: 20,
       pose: "spidey_kick",
@@ -1198,12 +1200,12 @@ const MOVE_DATA = {
       key: "H",
       shortName: "蛛絲",
       name: "蜘蛛絲衝擊波",
-      cooldown: 2.60,
+      cooldown: 2.50,
       startup: 0.13,
       active: 0.12,
-      recovery: 0.22,
-      damage: 15,
-      knockbackX: 240,
+      recovery: 0.21,
+      damage: 16,
+      knockbackX: 245,
       knockbackY: -100,
       meterGain: 18,
       pose: "spidey_web",
@@ -1215,14 +1217,14 @@ const MOVE_DATA = {
       shortName: "超必殺",
       name: "究極蜘蛛網連舞",
       cooldown: 1.00,
-      startup: 0.15,
+      startup: 0.14,
       active: 0.36,
       recovery: 0.21,
-      damage: 32,
+      damage: 33,
       knockbackX: 500,
       knockbackY: -340,
-      range: 136,
-      dashVx: 680,
+      range: 138,
+      dashVx: 685,
       pose: "spidey_kick",
       heavy: true,
       isSuper: true,
@@ -1327,7 +1329,7 @@ function createFighter(id, x, facing) {
     maxAirJumps: isSpidey ? 1 : 0,
     airJumpsLeft: isSpidey ? 1 : 0,
     isGliding: false,
-    blockReduction: isSpidey ? 0.72 : 0.85,
+    blockReduction: isSpidey ? 0.79 : 0.85,
     state: "idle", // idle | move | jump | block | attack | hit | ko
     stateTimer: 0,
     currentMove: null,
@@ -1337,6 +1339,7 @@ function createFighter(id, x, facing) {
     cooldowns: { light: 0, heavy: 0, special: 0, super: 0 },
     hasShield: true, // Cap temporarily loses shield while it flies
     shieldChargedTimer: 0, // Cap passive: blocking empowers next shield attack +20%
+    spiderSenseTimer: 0, // Spidey passive: blocking empowers next attack +15%
     slowTimer: 0,
     combatIdleTimer: 0,
     isRegening: false,
@@ -1535,28 +1538,32 @@ function applyDamage(
 
   if (defender.state === "block" && defender.y >= GROUND_Y - 2 && !fromBack) {
     const capShieldActive = defender.id === "cap" && defender.hasShield;
+    const spideySenseBlock = defender.id === "spidey";
     const red = capShieldActive ? 0.85 : defender.id === "cap" ? 0.62 : defender.blockReduction;
 
-    // Captain America enhanced shield blocks light attacks & projectiles with ZERO chip damage!
-    const zeroChip = capShieldActive && (moveKey === "light" || isProjectile);
+    // Captain America enhanced shield blocks light & projectiles with 0 chip; Spidey agile guard blocks light with 0 chip!
+    const zeroChip = (capShieldActive && (moveKey === "light" || isProjectile)) || (spideySenseBlock && moveKey === "light");
     const chip = zeroChip ? 0 : Math.max(1, Math.round(dmg * (1 - red)));
 
     if (chip > 0) {
       defender.hp = Math.max(1, defender.hp - chip);
     }
-    defender.vx = capShieldActive ? 0 : Math.sign(defender.x - attacker.x || attacker.facing) * kbX * 0.42;
+    defender.vx = capShieldActive ? 0 : Math.sign(defender.x - attacker.x || attacker.facing) * kbX * (spideySenseBlock ? 0.25 : 0.42);
     attacker.meter = Math.min(attacker.maxMeter, attacker.meter + 7);
-    defender.meter = Math.min(defender.maxMeter, defender.meter + (capShieldActive ? 12 : 9));
+    defender.meter = Math.min(defender.maxMeter, defender.meter + (capShieldActive ? 12 : spideySenseBlock ? 11 : 9));
 
     if (capShieldActive) {
       defender.shieldChargedTimer = 2.5;
       spawnCallout("盾牌格擋！蓄能 +20%", defender.x, defender.y - 180, "#60a5fa", 0.92);
+    } else if (spideySenseBlock) {
+      defender.spiderSenseTimer = 1.6;
+      spawnCallout("蜘蛛感應！反擊 +15%", defender.x, defender.y - 180, "#f87171", 0.92);
     } else {
       spawnCallout("GUARD!", defender.x, defender.y - 165, "#93c5fd", 0.9);
     }
 
     sfx.block();
-    spawnSparks(hitX, hitY, capShieldActive ? "#60a5fa" : "#93c5fd", capShieldActive ? 14 : 10, 240);
+    spawnSparks(hitX, hitY, capShieldActive ? "#60a5fa" : spideySenseBlock ? "#f87171" : "#93c5fd", capShieldActive ? 14 : 11, 240);
     gameState.hitstop = 0.04;
     return true;
   }
@@ -1580,7 +1587,7 @@ function applyDamage(
   defender.vy = kbY;
 
   if (extraEffect === "slow") {
-    defender.slowTimer = 1.5;
+    defender.slowTimer = 1.8;
   }
 
   gameState.hitstop = isHeavy ? 0.085 : 0.045;
@@ -1669,11 +1676,17 @@ function startMove(fighter, moveKey) {
   fighter.cooldowns[moveKey] = move.cooldown;
   fighter.combatIdleTimer = 0;
 
-  // Apply Captain America shield charge bonus (+20%) on shield skills
+  // Apply Cap shield charge (+20%) or Spidey Spider-Sense counter (+15%)
   let empowered = false;
+  let empoweredMult = 1;
   if (fighter.id === "cap" && move.usesShieldPower && fighter.shieldChargedTimer > 0) {
     empowered = true;
+    empoweredMult = 1.2;
     fighter.shieldChargedTimer = 0;
+  } else if (fighter.id === "spidey" && fighter.spiderSenseTimer > 0) {
+    empowered = true;
+    empoweredMult = 1.15;
+    fighter.spiderSenseTimer = 0;
   }
 
   const voiceCh = fighter === gameState.p1 ? "p1" : "p2";
@@ -1696,7 +1709,7 @@ function startMove(fighter, moveKey) {
   }
 
   fighter.state = "attack";
-  fighter.currentMove = { ...move, empowered };
+  fighter.currentMove = { ...move, empowered, empoweredMult };
   fighter.currentMoveKey = moveKey;
   fighter.moveElapsed = 0;
   fighter.moveHasHit = false;
@@ -1905,6 +1918,7 @@ function updateFighter(f, opp, input, dt) {
   }
   if (f.slowTimer > 0) f.slowTimer = Math.max(0, f.slowTimer - dt);
   if (f.shieldChargedTimer > 0) f.shieldChargedTimer = Math.max(0, f.shieldChargedTimer - dt);
+  if (f.spiderSenseTimer > 0) f.spiderSenseTimer = Math.max(0, f.spiderSenseTimer - dt);
   if (f.turnCooldown > 0) f.turnCooldown = Math.max(0, f.turnCooldown - dt);
   if (f.comboTimer > 0) {
     f.comboTimer -= dt;
@@ -2003,7 +2017,7 @@ function updateFighter(f, opp, input, dt) {
     // Spawn projectile on exact transition into active window
     if (m.projectile && !f.moveHasHit && f.moveElapsed >= m.startup) {
       f.moveHasHit = true;
-      const projDmg = m.empowered ? Math.round(m.damage * 1.2) : m.damage;
+      const projDmg = m.empowered ? Math.round(m.damage * (m.empoweredMult || 1.2)) : m.damage;
       if (m.projectile === "web") {
         gameState.projectiles.push({
           type: "web",
@@ -2046,7 +2060,7 @@ function updateFighter(f, opp, input, dt) {
       const dy = Math.abs(opp.y - f.y);
       if (dx < m.range * 0.65 && dy < 125 && opp.alive) {
         f.moveHasHit = true;
-        const dmg = m.empowered ? Math.round(m.damage * 1.2) : m.damage;
+        const dmg = m.empowered ? Math.round(m.damage * (m.empoweredMult || 1.2)) : m.damage;
         applyDamage(
           f,
           opp,
@@ -2450,6 +2464,9 @@ function drawFighter(f, timeSec) {
   } else if (f.id === "cap" && f.shieldChargedTimer > 0) {
     ctx.shadowColor = "#60a5fa";
     ctx.shadowBlur = 18;
+  } else if (f.id === "spidey" && f.spiderSenseTimer > 0) {
+    ctx.shadowColor = "#f87171";
+    ctx.shadowBlur = 18;
   } else if (f.isRegening) {
     ctx.shadowColor = "#4ade80";
     ctx.shadowBlur = 14;
@@ -2671,6 +2688,9 @@ function drawArcadeHUD() {
 
   function getTraitInfo(fighter) {
     if (fighter.id === "spidey") {
+      if (fighter.spiderSenseTimer > 0) {
+        return { text: "蜘蛛感應 +15%", color: "#fca5a5" };
+      }
       const text = fighter.isGliding
         ? "飛行滑翔中"
         : fighter.airJumpsLeft > 0
