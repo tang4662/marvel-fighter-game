@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>漫威街頭格鬥：蜘蛛人 VS 美國隊長</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="arcade-shell">
+    <header class="arcade-header">
+      <div class="title-group">
+        <span class="badge">NANO BANANA 3 · GEMINI TTS · LYRIA 3</span>
+        <h1>蜘蛛人 VS 美國隊長：港口決戰</h1>
+      </div>
+      <div class="header-controls">
+        <button id="btn-menu" class="btn-arcade btn-online" title="回到模式與角色選擇">🎮 模式／選角</button>
+        <button id="btn-pause" class="btn-arcade btn-pause" title="暫停／繼續對戰（快捷鍵 P 或 Esc）">⏸ 暫停</button>
+        <button id="btn-touch" class="btn-arcade" title="顯示或隱藏螢幕虛擬手把">手把：自動</button>
+        <button id="btn-bgm" class="btn-arcade">音樂：開</button>
+        <button id="btn-sound" class="btn-arcade">音效：開</button>
+      </div>
+    </header>
+
+    <div class="stage-frame">
+      <canvas id="game-canvas" width="960" height="580"></canvas>
+      <div id="pause-overlay" class="pause-overlay hidden" role="dialog" aria-label="遊戲暫停">
+        <div class="pause-card">
+          <div class="pause-badge">PAUSED</div>
+          <h2>⏸ 遊戲暫停中</h2>
+          <p class="pause-hint">按 <kbd>P</kbd>、<kbd>Esc</kbd> 或點擊下方按鈕繼續對戰</p>
+          <div class="pause-actions">
+            <button id="btn-pause-resume" class="btn-arcade btn-primary btn-lg" type="button">▶ 繼續對戰</button>
+            <button id="btn-pause-restart" class="btn-arcade btn-lg" type="button">↻ 重新開始</button>
+            <button id="btn-pause-menu" class="btn-arcade btn-online btn-lg" type="button">🎮 模式／選角</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 手機／平板虛擬操作手把（偵測觸控裝置自動顯示，亦可手動切換） -->
+    <section id="touch-controls" class="touch-controls" aria-label="虛擬遊戲手把">
+      <div class="touch-cluster touch-left">
+        <div class="dpad-row">
+          <button class="tbtn tbtn-dir" data-action="left">◀<span>左</span></button>
+          <button class="tbtn tbtn-jump" data-action="jump">▲<span>跳／飛</span></button>
+          <button class="tbtn tbtn-dir" data-action="right">▶<span>右</span></button>
+        </div>
+        <div class="dpad-row">
+          <button class="tbtn tbtn-block" data-action="block">🛡 舉盾／防禦</button>
+        </div>
+      </div>
+
+      <div class="touch-cluster touch-right">
+        <div class="skill-grid">
+          <button class="tbtn tbtn-light" data-action="light">連拳<span>普攻</span></button>
+          <button class="tbtn tbtn-heavy" data-action="heavy">重擊<span>飛踢／盾擊</span></button>
+          <button class="tbtn tbtn-special" data-action="special">必殺<span>蛛絲／飛盾</span></button>
+          <button class="tbtn tbtn-super" data-action="superMove">超必殺<span>100%氣力</span></button>
+        </div>
+      </div>
+    </section>
+
+    <details class="movelist-details" open>
+      <summary class="movelist-summary">📖 查看操作與技能說明（手機遊玩可收合）</summary>
+      <section class="movelist-grid">
+        <div class="card p1-card">
+          <div class="card-head">
+            <span class="p-tag p1">1P 操控</span>
+            <h2>鍵盤左側 / 觸控手把</h2>
+          </div>
+          <ul>
+            <li><kbd>A</kbd> <kbd>D</kbd> 移動　<kbd>W</kbd> 高跳（蜘蛛人可二段跳＋長按滑翔飛行）　<kbd>S</kbd> 防禦</li>
+            <li><kbd>F</kbd> 普攻（10 傷害）　<kbd>G</kbd> 重擊（16 傷害，空中可用）</li>
+            <li><kbd>H</kbd> 必殺技（蛛絲減速／迴旋飛盾）　<kbd>R</kbd> 超必殺（32 傷害 · 集氣 100%）</li>
+          </ul>
+        </div>
+
+        <div class="card p2-card">
+          <div class="card-head">
+            <span class="p-tag p2">2P 操控</span>
+            <h2>鍵盤右側（雙人同機時）</h2>
+          </div>
+          <ul>
+            <li><kbd>←</kbd> <kbd>→</kbd> 移動　<kbd>↑</kbd> 高跳（可跳過對手背後打出背面奇襲 +20%）　<kbd>↓</kbd> 防禦</li>
+            <li><kbd>J</kbd> / <kbd>1</kbd> 普攻（10 傷害）　<kbd>K</kbd> / <kbd>2</kbd> 重擊（16 傷害）</li>
+            <li><kbd>L</kbd> / <kbd>3</kbd> 必殺技　<kbd>U</kbd> / <kbd>0</kbd> 超必殺（32 傷害 · 集氣 100%）</li>
+          </ul>
+        </div>
+      </section>
+      <p class="tip-bar">💡 蜘蛛人（機動飛行型 · 二段跳滑翔 · 空中 +15%）vs 美國隊長（盾牌防禦型 · 85% 減傷 · 擋招蓄能 +20%）；停戰 2.6 秒自動回血；按 <kbd>P</kbd> / <kbd>Esc</kbd> 或「⏸ 暫停」可隨時暫停！</p>
+    </details>
+  </div>
+
+  <!-- ========================================================================
+       遊戲開始前全流程彈窗：1.加載中 -> 2.遊戲模式選擇 -> 3.角色選擇 / 連線房號
+       ======================================================================== -->
+  <div id="pregame-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <!-- 畫面 1：資源加載中 -->
+      <div id="screen-loading" class="lobby-step loading-screen">
+        <div class="loading-art">
+          <img src="assets/battle_key_visual.png" alt="對打預覽圖" />
+        </div>
+        <h2 class="loading-title">⚡ 遊戲資源加載中...</h2>
+        <div class="loading-bar-track">
+          <div id="loading-bar-fill" class="loading-bar-fill" style="width: 0%;"></div>
+        </div>
+        <p id="loading-status-text" class="status-pill">正在載入角色精靈、音樂與語音 (0%)</p>
+      </div>
+
+      <!-- 畫面 2：選擇遊戲模式 -->
+      <div id="screen-mode" class="lobby-step hidden">
+        <div class="modal-top">
+          <h2>🎮 請選擇遊戲模式</h2>
+          <span class="mini-badge">所有模式皆可自由選角（可重複）</span>
+        </div>
+        <div class="mode-grid">
+          <button id="mode-1p-ai" class="mode-card" type="button">
+            <span class="mode-icon">🤖</span>
+            <h3>1P 電腦對打</h3>
+            <p>單人挑戰智能電腦 AI，可同時自選你與電腦的角色（可選相同角色練習）。</p>
+          </button>
+          <button id="mode-2p-local" class="mode-card" type="button">
+            <span class="mode-icon">👥</span>
+            <h3>2P 雙人對打</h3>
+            <p>兩位玩家共用鍵盤同機對決，1P 與 2P 皆可各自選擇蜘蛛人或美國隊長。</p>
+          </button>
+          <button id="mode-online" class="mode-card mode-card-online" type="button">
+            <span class="mode-icon">🌐</span>
+            <h3>連線對打</h3>
+            <p>輸入 4 碼房號與朋友跨裝置（手機／平板／電腦）即時連線對戰。</p>
+          </button>
+        </div>
+      </div>
+
+      <!-- 畫面 3A：1P電腦 / 2P雙人 角色選擇（雙方皆可重複選擇） -->
+      <div id="screen-local-select" class="lobby-step hidden">
+        <div class="modal-top">
+          <h2 id="local-select-title">選擇對戰角色</h2>
+          <button id="btn-back-from-local" class="btn-arcade" type="button">← 返回模式</button>
+        </div>
+
+        <div class="dual-select-grid">
+          <!-- 1P 欄位 -->
+          <div class="select-col">
+            <div class="col-head p1-head">1P 玩家角色</div>
+            <div class="col-cards">
+              <button class="hero-card-sm selected-mine" data-slot="p1" data-hero="spidey" type="button">
+                <img src="assets/portrait_spidey.png" alt="蜘蛛人" />
+                <div>
+                  <h4>蜘蛛人</h4>
+                  <span class="hero-type">機動飛行型</span>
+                  <p>二段跳滑翔 · 空中 +15%</p>
+                </div>
+              </button>
+              <button class="hero-card-sm" data-slot="p1" data-hero="cap" type="button">
+                <img src="assets/portrait_cap.png" alt="美國隊長" />
+                <div>
+                  <h4>美國隊長</h4>
+                  <span class="hero-type">盾牌防禦型</span>
+                  <p>85% 盾防 · 蓄能 +20%</p>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- 2P / 電腦欄位 -->
+          <div class="select-col">
+            <div id="p2-col-head" class="col-head p2-head">電腦 AI 角色</div>
+            <div class="col-cards">
+              <button class="hero-card-sm" data-slot="p2" data-hero="spidey" type="button">
+                <img src="assets/portrait_spidey.png" alt="蜘蛛人" />
+                <div>
+                  <h4>蜘蛛人</h4>
+                  <span class="hero-type">機動飛行型</span>
+                  <p>二段跳滑翔 · 空中 +15%</p>
+                </div>
+              </button>
+              <button class="hero-card-sm selected-p2" data-slot="p2" data-hero="cap" type="button">
+                <img src="assets/portrait_cap.png" alt="美國隊長" />
+                <div>
+                  <h4>美國隊長</h4>
+                  <span class="hero-type">盾牌防禦型</span>
+                  <p>85% 盾防 · 蓄能 +20%</p>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <p id="mirror-hint" class="mirror-hint hidden">⚡ 同角色鏡像對戰：2P 將自動啟用異色戰衣光效以便區分！</p>
+
+        <div class="ready-bar">
+          <span id="local-matchup-preview" class="matchup-preview">1P 蜘蛛人 VS 電腦 美國隊長</span>
+          <button id="btn-start-local-fight" class="btn-arcade btn-primary btn-lg" type="button">⚔️ 開始對戰！</button>
+        </div>
+      </div>
+
+      <!-- 畫面 3B：連線對打 - 輸入 4 碼房號 -->
+      <div id="screen-online-room" class="lobby-step hidden">
+        <div class="modal-top">
+          <h2>🌐 連線對打：輸入 4 碼房號</h2>
+          <button id="btn-back-from-room" class="btn-arcade" type="button">← 返回模式</button>
+        </div>
+        <p class="lobby-desc">輸入相同的 <strong>4 碼數字房號</strong> 即可與朋友配對連線（手機、平板、電腦跨裝置皆可互連）。</p>
+        <div class="room-input-row">
+          <input id="room-code-input" type="tel" inputmode="numeric" maxlength="4" pattern="[0-9]*" placeholder="輸入4碼房號 (例: 4829)" />
+          <button id="btn-random-room" class="btn-arcade" type="button">🎲 隨機房號</button>
+        </div>
+        <div class="room-action-row">
+          <button id="btn-enter-room" class="btn-arcade btn-online btn-lg" type="button">進入房間</button>
+        </div>
+        <p id="room-status" class="status-pill">尚未連線 · 請輸入 4 碼房號</p>
+      </div>
+
+      <!-- 畫面 3C：連線對打 - 進入房號後選擇角色（雙方皆可重複） -->
+      <div id="screen-online-select" class="lobby-step hidden">
+        <div class="modal-top">
+          <h2>🌐 連線選角大廳</h2>
+          <button id="btn-leave-room" class="btn-arcade" type="button">離開房間</button>
+        </div>
+        <div class="room-banner">
+          <span>房號：<strong id="active-room-code">----</strong></span>
+          <span id="my-role-badge" class="role-badge">你是 1P</span>
+          <span id="peer-conn-badge" class="conn-badge">等待好友加入...</span>
+        </div>
+
+        <p class="lobby-desc">請選擇你的出戰英雄（雙方可選相同角色，系統會自動區分 1P／2P）：</p>
+
+        <div class="hero-select-grid">
+          <button id="pick-spidey" class="hero-card" type="button">
+            <img src="assets/portrait_spidey.png" alt="蜘蛛人" />
+            <div class="hero-info">
+              <h3>蜘蛛人 SPIDER-MAN</h3>
+              <p class="hero-type">機動飛行型</p>
+              <p class="hero-perk">二段跳＋空中滑翔飛越對手 · 空中出招 +15% · 遠程蛛絲減速</p>
+              <div class="pick-tags" id="tags-spidey"></div>
+            </div>
+          </button>
+
+          <button id="pick-cap" class="hero-card" type="button">
+            <img src="assets/portrait_cap.png" alt="美國隊長" />
+            <div class="hero-info">
+              <h3>美國隊長 CAPTAIN AMERICA</h3>
+              <p class="hero-type">盾牌防禦型</p>
+              <p class="hero-perk">強化盾牌 85% 減傷 · 擋招零扣血觸發蓄能 +20% · 迴旋飛盾</p>
+              <div class="pick-tags" id="tags-cap"></div>
+            </div>
+          </button>
+        </div>
+
+        <div class="ready-bar">
+          <div class="ready-states">
+            <span id="p1-ready-status">1P：選角中</span>
+            <span id="p2-ready-status">2P：等待加入</span>
+          </div>
+          <div class="ready-actions">
+            <button id="btn-ready-fight" class="btn-arcade btn-primary btn-lg" type="button" disabled>準備開戰！</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="libs/peerjs.min.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

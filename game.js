@@ -1,0 +1,2875 @@
+// 漫威街頭格鬥：蜘蛛人 VS 美國隊長
+// Local 2-Player Fighting Game Engine (HTML5 Canvas + Web Audio Retro SFX)
+
+const canvas = document.getElementById("game-canvas");
+const ctx = canvas.getContext("2d");
+
+const W = canvas.width;   // 960
+const H = canvas.height;  // 580
+const GROUND_Y = 516;
+const GRAVITY = 1750;
+const STAGE_LEFT = 55;
+const STAGE_RIGHT = W - 55;
+
+// UI Buttons & Pre-Game Modals
+const btnMenu = document.getElementById("btn-menu");
+const btnPause = document.getElementById("btn-pause");
+const btnTouch = document.getElementById("btn-touch");
+const btnBgm = document.getElementById("btn-bgm");
+const btnSound = document.getElementById("btn-sound");
+const touchControlsEl = document.getElementById("touch-controls");
+const pauseOverlay = document.getElementById("pause-overlay");
+const btnPauseResume = document.getElementById("btn-pause-resume");
+const btnPauseRestart = document.getElementById("btn-pause-restart");
+const btnPauseMenu = document.getElementById("btn-pause-menu");
+
+const pregameModal = document.getElementById("pregame-modal");
+const screenLoading = document.getElementById("screen-loading");
+const loadingBarFill = document.getElementById("loading-bar-fill");
+const loadingStatusText = document.getElementById("loading-status-text");
+
+const screenMode = document.getElementById("screen-mode");
+const mode1pAiBtn = document.getElementById("mode-1p-ai");
+const mode2pLocalBtn = document.getElementById("mode-2p-local");
+const modeOnlineBtn = document.getElementById("mode-online");
+
+const screenLocalSelect = document.getElementById("screen-local-select");
+const localSelectTitle = document.getElementById("local-select-title");
+const p2ColHead = document.getElementById("p2-col-head");
+const btnBackFromLocal = document.getElementById("btn-back-from-local");
+const mirrorHintEl = document.getElementById("mirror-hint");
+const localMatchupPreview = document.getElementById("local-matchup-preview");
+const btnStartLocalFight = document.getElementById("btn-start-local-fight");
+
+const screenOnlineRoom = document.getElementById("screen-online-room");
+const btnBackFromRoom = document.getElementById("btn-back-from-room");
+const screenOnlineSelect = document.getElementById("screen-online-select");
+const roomCodeInput = document.getElementById("room-code-input");
+const btnRandomRoom = document.getElementById("btn-random-room");
+const btnEnterRoom = document.getElementById("btn-enter-room");
+const roomStatusEl = document.getElementById("room-status");
+const activeRoomCodeEl = document.getElementById("active-room-code");
+const myRoleBadgeEl = document.getElementById("my-role-badge");
+const peerConnBadgeEl = document.getElementById("peer-conn-badge");
+const pickSpideyBtn = document.getElementById("pick-spidey");
+const pickCapBtn = document.getElementById("pick-cap");
+const tagsSpideyEl = document.getElementById("tags-spidey");
+const tagsCapEl = document.getElementById("tags-cap");
+const p1ReadyStatusEl = document.getElementById("p1-ready-status");
+const p2ReadyStatusEl = document.getElementById("p2-ready-status");
+const btnLeaveRoom = document.getElementById("btn-leave-room");
+const btnReadyFight = document.getElementById("btn-ready-fight");
+
+let aiEnabled = false;
+let p1Hero = "spidey"; // "spidey" | "cap"
+let p2HeroOverride = "cap"; // "spidey" | "cap" (can match p1Hero for mirror matches!)
+let touchMode = "auto"; // "auto" | "on" | "off"
+let bgmEnabled = true;
+let soundEnabled = true;
+
+function showPregameScreen(name) {
+  if (!pregameModal) return;
+  const screens = {
+    loading: screenLoading,
+    mode: screenMode,
+    "local-select": screenLocalSelect,
+    "online-room": screenOnlineRoom,
+    "online-select": screenOnlineSelect,
+  };
+  if (name === "none") {
+    pregameModal.classList.add("hidden");
+    if (typeof syncPauseUI === "function") syncPauseUI();
+    return;
+  }
+  pregameModal.classList.remove("hidden");
+  for (const [k, el] of Object.entries(screens)) {
+    if (el) el.classList.toggle("hidden", k !== name);
+  }
+  if (typeof syncPauseUI === "function") syncPauseUI();
+}
+
+// ============================================================================
+// Asset Loading (Images + Audio with Progress Bar)
+// ============================================================================
+const ASSET_PATHS = {
+  stageBg: "assets/stage_bg.png",
+  keyVisual: "assets/battle_key_visual.png",
+  portrait_spidey: "assets/portrait_spidey.png",
+  portrait_cap: "assets/portrait_cap.png",
+  spidey_idle: "assets/spidey_idle.png",
+  spidey_kick: "assets/spidey_kick.png",
+  spidey_web: "assets/spidey_web.png",
+  spidey_hit: "assets/spidey_hit.png",
+  web_blast: "assets/web_blast.png",
+  cap_idle: "assets/cap_idle.png",
+  cap_punch: "assets/cap_punch.png",
+  cap_bash: "assets/cap_bash.png",
+  cap_throw: "assets/cap_throw.png",
+  cap_hit: "assets/cap_hit.png",
+  cap_shield_spin: "assets/cap_shield_spin.png",
+};
+
+const VOICE_PATHS = {
+  announcer_round1: "assets/audio/announcer_round1.wav",
+  announcer_round2: "assets/audio/announcer_round2.wav",
+  announcer_final: "assets/audio/announcer_final.wav",
+  announcer_ko: "assets/audio/announcer_ko.wav",
+  announcer_timeover: "assets/audio/announcer_timeover.wav",
+  announcer_spidey_win: "assets/audio/announcer_spidey_win.wav",
+  announcer_cap_win: "assets/audio/announcer_cap_win.wav",
+  spidey_web: "assets/audio/spidey_web.wav",
+  spidey_kick: "assets/audio/spidey_kick.wav",
+  spidey_super: "assets/audio/spidey_super.wav",
+  cap_bash: "assets/audio/cap_bash.wav",
+  cap_throw: "assets/audio/cap_throw.wav",
+  cap_super: "assets/audio/cap_super.wav",
+};
+
+const assets = {};
+const bgmAudio = new Audio("assets/audio/bgm_battle.mp3");
+bgmAudio.loop = true;
+bgmAudio.volume = 0.34;
+bgmAudio.preload = "auto";
+
+const voiceBank = {};
+
+function loadAssets(onReady) {
+  const imgEntries = Object.entries(ASSET_PATHS);
+  const voiceEntries = Object.entries(VOICE_PATHS);
+  const totalItems = imgEntries.length + voiceEntries.length + 1; // +1 for BGM
+  let loadedItems = 0;
+  let finished = false;
+
+  const updateProgress = (label) => {
+    loadedItems++;
+    const pct = Math.min(100, Math.round((loadedItems / totalItems) * 100));
+    if (loadingBarFill) loadingBarFill.style.width = `${pct}%`;
+    if (loadingStatusText) loadingStatusText.textContent = `${label} (${loadedItems}/${totalItems} · ${pct}%)`;
+    if (loadedItems >= totalItems && !finished) {
+      finished = true;
+      setTimeout(onReady, 250);
+    }
+  };
+
+  for (const [key, src] of imgEntries) {
+    const img = new Image();
+    img.onload = () => updateProgress("正在載入角色與舞台圖像...");
+    img.onerror = () => {
+      console.warn("Failed to load asset:", src);
+      updateProgress("正在載入角色與舞台圖像...");
+    };
+    img.src = src;
+    assets[key] = img;
+  }
+
+  const preloadAudioWithTimeout = (audioEl, label) => {
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      updateProgress(label);
+    };
+    audioEl.addEventListener("canplaythrough", done, { once: true });
+    audioEl.addEventListener("loadeddata", done, { once: true });
+    audioEl.addEventListener("error", done, { once: true });
+    setTimeout(done, 1400); // Safe fallback on browsers that defer audio preload before gesture
+  };
+
+  preloadAudioWithTimeout(bgmAudio, "正在載入對戰音樂與語音...");
+  for (const [key, src] of voiceEntries) {
+    const a = new Audio(src);
+    a.preload = "auto";
+    voiceBank[key] = a;
+    preloadAudioWithTimeout(a, "正在載入對戰音樂與語音...");
+  }
+}
+
+const lastVoiceAt = { announcer: 0, p1: 0, p2: 0, spidey: 0, cap: 0 };
+
+function startBgm() {
+  if (!bgmEnabled) return;
+  bgmAudio.volume = 0.34;
+  if (bgmAudio.paused) {
+    bgmAudio.play().catch(() => {});
+  }
+}
+
+function duckBgm(low = true) {
+  bgmAudio.volume = low ? 0.14 : 0.34;
+}
+
+function playVoice(key, channel = "announcer", volume = 0.92, cooldownMs = 350, fromNet = false) {
+  if (!fromNet) {
+    queueNetEvent({ k: "voice", v: key, ch: channel, vol: volume });
+  }
+  if (!soundEnabled) return;
+  const now = performance.now();
+  if (now - (lastVoiceAt[channel] || 0) < cooldownMs) return;
+  lastVoiceAt[channel] = now;
+
+  const src = VOICE_PATHS[key];
+  if (!src) return;
+  const clip = new Audio(src);
+  clip.volume = volume;
+  clip.play().catch(() => {});
+}
+
+let audioCtx = null;
+function ensureAudio() {
+  if (!soundEnabled) return null;
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audioCtx = new AC();
+  }
+  if (audioCtx && audioCtx.state === "suspended") {
+    audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+
+function playTone({ freq = 220, endFreq = 80, duration = 0.12, type = "square", gain = 0.16 }) {
+  const ac = ensureAudio();
+  if (!ac) return;
+  const now = ac.currentTime;
+  const osc = ac.createOscillator();
+  const g = ac.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, now);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(25, endFreq), now + duration);
+  g.gain.setValueAtTime(gain, now);
+  g.gain.exponentialRampToValueAtTime(0.001, now + duration);
+  osc.connect(g);
+  g.connect(ac.destination);
+  osc.start(now);
+  osc.stop(now + duration);
+}
+
+const sfx = {
+  punch: (fromNet = false) => {
+    playTone({ freq: 260, endFreq: 75, duration: 0.09, type: "sawtooth", gain: 0.15 });
+    if (!fromNet) queueNetEvent({ k: "sfx", v: "punch" });
+  },
+  heavyHit: (fromNet = false) => {
+    playTone({ freq: 180, endFreq: 42, duration: 0.18, type: "square", gain: 0.2 });
+    if (!fromNet) queueNetEvent({ k: "sfx", v: "heavyHit" });
+  },
+  block: (fromNet = false) => {
+    playTone({ freq: 620, endFreq: 340, duration: 0.08, type: "triangle", gain: 0.14 });
+    if (!fromNet) queueNetEvent({ k: "sfx", v: "block" });
+  },
+  webShoot: (fromNet = false) => {
+    playTone({ freq: 760, endFreq: 240, duration: 0.14, type: "sine", gain: 0.13 });
+    if (!fromNet) queueNetEvent({ k: "sfx", v: "webShoot" });
+  },
+  shieldThrow: (fromNet = false) => {
+    playTone({ freq: 520, endFreq: 880, duration: 0.15, type: "triangle", gain: 0.14 });
+    if (!fromNet) queueNetEvent({ k: "sfx", v: "shieldThrow" });
+  },
+  jump: (fromNet = false) => {
+    playTone({ freq: 220, endFreq: 480, duration: 0.1, type: "square", gain: 0.08 });
+    if (!fromNet) queueNetEvent({ k: "sfx", v: "jump" });
+  },
+  superMove: (fromNet = false) => {
+    playTone({ freq: 300, endFreq: 960, duration: 0.28, type: "sawtooth", gain: 0.18 });
+    setTimeout(() => playTone({ freq: 640, endFreq: 1280, duration: 0.22, type: "square", gain: 0.14 }), 90);
+    if (!fromNet) queueNetEvent({ k: "sfx", v: "superMove" });
+  },
+  ko: (fromNet = false) => {
+    playTone({ freq: 190, endFreq: 32, duration: 0.45, type: "sawtooth", gain: 0.22 });
+    setTimeout(() => playTone({ freq: 130, endFreq: 28, duration: 0.45, type: "square", gain: 0.18 }), 110);
+    if (!fromNet) queueNetEvent({ k: "sfx", v: "ko" });
+  },
+  roundStart: (fromNet = false) => {
+    playTone({ freq: 440, endFreq: 440, duration: 0.12, type: "square", gain: 0.12 });
+    setTimeout(() => playTone({ freq: 660, endFreq: 660, duration: 0.22, type: "square", gain: 0.15 }), 140);
+    if (!fromNet) queueNetEvent({ k: "sfx", v: "roundStart" });
+  },
+};
+
+// ============================================================================
+// Online 4-Digit Room Multiplayer (WebRTC P2P via PeerJS)
+// ============================================================================
+const net = {
+  active: false,
+  role: null, // "host" (1P) | "guest" (2P)
+  roomCode: "",
+  peer: null,
+  conn: null,
+  peerJoined: false,
+  myHero: "spidey",
+  peerHero: "cap",
+  myReady: false,
+  peerReady: false,
+  snapTick: 0,
+  pendingEvents: [],
+  remoteHeld: { left: false, right: false, jumpHeld: false, block: false },
+  remoteLatch: { jump: false, light: false, heavy: false, special: false, superMove: false },
+  guestLatch: { jump: false, light: false, heavy: false, special: false, superMove: false },
+  connectTimeout: null,
+};
+
+function queueNetEvent(ev) {
+  if (net.active && net.role === "host" && net.conn && net.conn.open) {
+    if (net.pendingEvents.length < 40) net.pendingEvents.push(ev);
+  }
+}
+
+function setRoomStatus(msg, color = "#93c5fd") {
+  if (!roomStatusEl) return;
+  roomStatusEl.textContent = msg;
+  roomStatusEl.style.color = color;
+}
+
+function updateLobbyUI() {
+  if (!screenOnlineRoom || !screenOnlineSelect) return;
+  if (!net.active) {
+    showPregameScreen("online-room");
+    return;
+  }
+  showPregameScreen("online-select");
+
+  activeRoomCodeEl.textContent = net.roomCode;
+  myRoleBadgeEl.textContent = net.role === "host" ? "你是 1P（房主）" : "你是 2P（挑戰者）";
+  myRoleBadgeEl.classList.toggle("is-p2", net.role === "guest");
+  peerConnBadgeEl.textContent = net.peerJoined ? "好友已連線 ✓" : "等待好友輸入房號加入...";
+  peerConnBadgeEl.style.color = net.peerJoined ? "#4ade80" : "#fbbf24";
+
+  const p1Choice = net.role === "host" ? net.myHero : net.peerHero;
+  const p2Choice = net.role === "host" ? net.peerHero : net.myHero;
+  const p1Rdy = net.role === "host" ? net.myReady : net.peerReady;
+  const p2Rdy = net.role === "host" ? net.peerReady : net.myReady;
+
+  pickSpideyBtn.classList.toggle("selected-mine", net.myHero === "spidey");
+  pickCapBtn.classList.toggle("selected-mine", net.myHero === "cap");
+
+  tagsSpideyEl.innerHTML = "";
+  tagsCapEl.innerHTML = "";
+  const mkChip = (txt, cls) => {
+    const s = document.createElement("span");
+    s.className = `pick-chip ${cls}`;
+    s.textContent = txt;
+    return s;
+  };
+  if (p1Choice === "spidey") tagsSpideyEl.appendChild(mkChip("1P 已選", "p1"));
+  else tagsCapEl.appendChild(mkChip("1P 已選", "p1"));
+  if (net.peerJoined) {
+    if (p2Choice === "spidey") tagsSpideyEl.appendChild(mkChip("2P 已選", "p2"));
+    else tagsCapEl.appendChild(mkChip("2P 已選", "p2"));
+  }
+
+  p1ReadyStatusEl.textContent = `1P：${p1Rdy ? "已準備 ✓" : "選角中"}`;
+  p1ReadyStatusEl.style.color = p1Rdy ? "#4ade80" : "#e2e8f0";
+  p2ReadyStatusEl.textContent = !net.peerJoined
+    ? "2P：等待加入"
+    : `2P：${p2Rdy ? "已準備 ✓" : "選角中"}`;
+  p2ReadyStatusEl.style.color = p2Rdy ? "#4ade80" : "#fbbf24";
+
+  btnReadyFight.disabled = !net.peerJoined;
+  btnReadyFight.textContent = net.myReady ? "取消準備" : "準備開戰！";
+}
+
+function sendNet(obj) {
+  if (net.conn && net.conn.open) {
+    try { net.conn.send(obj); } catch {}
+  }
+}
+
+function leaveOnlineRoom(silent = false) {
+  if (net.connectTimeout) {
+    clearTimeout(net.connectTimeout);
+    net.connectTimeout = null;
+  }
+  try { if (net.conn) net.conn.close(); } catch {}
+  try { if (net.peer) net.peer.destroy(); } catch {}
+  net.active = false;
+  net.role = null;
+  net.roomCode = "";
+  net.peer = null;
+  net.conn = null;
+  net.peerJoined = false;
+  net.myReady = false;
+  net.peerReady = false;
+  if (!silent) {
+    setRoomStatus("尚未連線 · 請輸入 4 碼房號", "#93c5fd");
+    updateLobbyUI();
+  }
+}
+
+function wireConnection(conn) {
+  net.conn = conn;
+  conn.on("open", () => {
+    if (net.connectTimeout) {
+      clearTimeout(net.connectTimeout);
+      net.connectTimeout = null;
+    }
+    net.peerJoined = true;
+    net.myReady = false;
+    net.peerReady = false;
+    sendNet({ type: "select", hero: net.myHero, ready: net.myReady });
+    updateLobbyUI();
+    updateTouchSkillLabels();
+  });
+
+  conn.on("data", (msg) => {
+    if (!msg || typeof msg !== "object") return;
+    if (msg.type === "select") {
+      net.peerHero = msg.hero === "cap" ? "cap" : "spidey";
+      net.peerReady = !!msg.ready;
+      updateLobbyUI();
+      checkBothReadyToStart();
+    } else if (msg.type === "start_match") {
+      p1Hero = msg.p1Hero;
+      p2HeroOverride = msg.p2Hero;
+      showPregameScreen("none");
+      resetRound(false);
+      updateTouchSkillLabels();
+    } else if (msg.type === "input" && net.role === "host") {
+      const s = msg.state;
+      if (!s) return;
+      net.remoteHeld.left = !!s.left;
+      net.remoteHeld.right = !!s.right;
+      net.remoteHeld.jumpHeld = !!s.jumpHeld;
+      net.remoteHeld.block = !!s.block;
+      if (s.jump) net.remoteLatch.jump = true;
+      if (s.light) net.remoteLatch.light = true;
+      if (s.heavy) net.remoteLatch.heavy = true;
+      if (s.special) net.remoteLatch.special = true;
+      if (s.superMove) net.remoteLatch.superMove = true;
+    } else if (msg.type === "snap" && net.role === "guest") {
+      applySnapshotFromHost(msg);
+    } else if (msg.type === "rematch" && net.role === "host") {
+      resetRound(false);
+    } else if (msg.type === "pause" && net.role === "host") {
+      if (canPauseNow() || !msg.paused) {
+        setPaused(!!msg.paused, false);
+      }
+    } else if (msg.type === "back_to_select") {
+      net.myReady = false;
+      net.peerReady = false;
+      updateLobbyUI();
+    }
+  });
+
+  conn.on("close", () => {
+    setPaused(false, true);
+    net.peerJoined = false;
+    net.peerReady = false;
+    net.myReady = false;
+    setRoomStatus("對方已斷線離開房間", "#f87171");
+    if (pregameModal && !pregameModal.classList.contains("hidden")) {
+      updateLobbyUI();
+    } else {
+      gameState.bannerText = "對方已斷線";
+      gameState.winnerText = "連線中斷，可按「🎮 模式／選角」重新開房";
+      gameState.phase = "match_over";
+    }
+  });
+}
+
+function checkBothReadyToStart() {
+  if (net.active && net.role === "host" && net.peerJoined && net.myReady && net.peerReady) {
+    p1Hero = net.myHero;
+    p2HeroOverride = net.peerHero;
+    sendNet({ type: "start_match", p1Hero, p2Hero: p2HeroOverride });
+    showPregameScreen("none");
+    resetRound(false);
+    updateTouchSkillLabels();
+  }
+}
+
+function enterOnlineRoom(code) {
+  if (typeof Peer === "undefined") {
+    setRoomStatus("PeerJS 尚未載入，請檢查網路連線", "#f87171");
+    return;
+  }
+  leaveOnlineRoom(true);
+  net.roomCode = code;
+  const roomPeerId = `mgf-2026-room-${code}`;
+  setRoomStatus(`正在搜尋房間 ${code}...`, "#fde047");
+
+  const startAsHost = () => {
+    if (net.connectTimeout) { clearTimeout(net.connectTimeout); net.connectTimeout = null; }
+    try { if (net.peer) net.peer.destroy(); } catch {}
+    setRoomStatus(`正在建立房間 ${code}...`, "#fde047");
+    const hostPeer = new Peer(roomPeerId, { debug: 0 });
+    net.peer = hostPeer;
+
+    hostPeer.on("open", () => {
+      net.active = true;
+      net.role = "host";
+      net.myHero = "spidey";
+      net.peerHero = "cap";
+      net.peerJoined = false;
+      net.myReady = false;
+      net.peerReady = false;
+      aiEnabled = false;
+      updateLobbyUI();
+      updateTouchSkillLabels();
+    });
+
+    hostPeer.on("connection", (conn) => {
+      if (net.conn && net.conn.open) {
+        conn.close();
+        return;
+      }
+      wireConnection(conn);
+    });
+
+    hostPeer.on("error", (err) => {
+      if (err && err.type === "unavailable-id") {
+        joinAsGuest();
+      } else {
+        setRoomStatus(`連線錯誤 (${err ? err.type : "unknown"})，請重試`, "#f87171");
+      }
+    });
+  };
+
+  const joinAsGuest = () => {
+    try { if (net.peer) net.peer.destroy(); } catch {}
+    const guestPeer = new Peer({ debug: 0 });
+    net.peer = guestPeer;
+    let switchedToHost = false;
+
+    guestPeer.on("open", () => {
+      const conn = guestPeer.connect(roomPeerId, { reliable: true });
+      net.connectTimeout = setTimeout(() => {
+        if (!conn.open && !switchedToHost) {
+          switchedToHost = true;
+          startAsHost();
+        }
+      }, 2800);
+
+      conn.on("open", () => {
+        if (switchedToHost) return;
+        net.active = true;
+        net.role = "guest";
+        net.myHero = "cap";
+        net.peerHero = "spidey";
+        aiEnabled = false;
+        wireConnection(conn);
+      });
+    });
+
+    guestPeer.on("error", (err) => {
+      if (err && err.type === "peer-unavailable" && !switchedToHost) {
+        switchedToHost = true;
+        startAsHost();
+      } else if (!switchedToHost) {
+        setRoomStatus(`連線失敗 (${err ? err.type : "error"})，請再試一次`, "#f87171");
+      }
+    });
+  };
+
+  joinAsGuest();
+}
+
+function buildSnapshot() {
+  const packFighter = (f) => ({
+    id: f.id,
+    x: Math.round(f.x * 10) / 10,
+    y: Math.round(f.y * 10) / 10,
+    vx: Math.round(f.vx),
+    vy: Math.round(f.vy),
+    facing: f.facing,
+    hp: Math.round(f.hp * 10) / 10,
+    trailHp: Math.round(f.trailHp * 10) / 10,
+    meter: Math.round(f.meter * 10) / 10,
+    state: f.state,
+    moveKey: f.currentMoveKey,
+    moveEmpowered: !!(f.currentMove && f.currentMove.empowered),
+    moveElapsed: Math.round(f.moveElapsed * 1000) / 1000,
+    hasShield: f.hasShield,
+    shieldChargedTimer: Math.round(f.shieldChargedTimer * 100) / 100,
+    slowTimer: Math.round(f.slowTimer * 100) / 100,
+    isRegening: f.isRegening,
+    isGliding: f.isGliding,
+    airJumpsLeft: f.airJumpsLeft,
+    alive: f.alive,
+    koRotation: Math.round(f.koRotation * 1000) / 1000,
+    cooldowns: {
+      light: Math.round(f.cooldowns.light * 100) / 100,
+      heavy: Math.round(f.cooldowns.heavy * 100) / 100,
+      special: Math.round(f.cooldowns.special * 100) / 100,
+      super: Math.round(f.cooldowns.super * 100) / 100,
+    },
+  });
+
+  const events = net.pendingEvents.splice(0, net.pendingEvents.length);
+  return {
+    type: "snap",
+    phase: gameState.phase,
+    paused: !!gameState.paused,
+    round: gameState.round,
+    timer: Math.round(gameState.timer * 10) / 10,
+    p1Wins: gameState.p1Wins,
+    p2Wins: gameState.p2Wins,
+    bannerText: gameState.bannerText,
+    winnerText: gameState.winnerText,
+    p1: packFighter(gameState.p1),
+    p2: packFighter(gameState.p2),
+    projectiles: gameState.projectiles.map((p) => ({
+      type: p.type,
+      x: Math.round(p.x),
+      y: Math.round(p.y),
+      vx: Math.round(p.vx),
+      spin: Math.round(p.spin * 100) / 100,
+    })),
+    events,
+  };
+}
+
+function applySnapshotFromHost(snap) {
+  const applyF = (target, src) => {
+    if (!target || target.id !== src.id) {
+      target = createFighter(src.id, src.x, src.facing);
+    }
+    target.x = src.x;
+    target.y = src.y;
+    target.vx = src.vx;
+    target.vy = src.vy;
+    target.facing = src.facing;
+    target.hp = src.hp;
+    target.trailHp = src.trailHp;
+    target.meter = src.meter;
+    target.state = src.state;
+    target.currentMoveKey = src.moveKey;
+    target.currentMove = src.moveKey ? { ...MOVE_DATA[src.id][src.moveKey], empowered: src.moveEmpowered } : null;
+    target.moveElapsed = src.moveElapsed;
+    target.hasShield = src.hasShield;
+    target.shieldChargedTimer = src.shieldChargedTimer;
+    target.slowTimer = src.slowTimer;
+    target.isRegening = src.isRegening;
+    target.isGliding = src.isGliding;
+    target.airJumpsLeft = src.airJumpsLeft;
+    target.alive = src.alive;
+    target.koRotation = src.koRotation;
+    target.cooldowns = src.cooldowns;
+    return target;
+  };
+
+  if (snap.phase === "intro" && gameState.phase !== "intro") {
+    startBgm();
+    duckBgm(false);
+  }
+  if (snap.phase === "round_over" && gameState.phase !== "round_over") {
+    duckBgm(true);
+  }
+
+  gameState.phase = snap.phase;
+  gameState.round = snap.round;
+  gameState.timer = snap.timer;
+  gameState.p1Wins = snap.p1Wins;
+  gameState.p2Wins = snap.p2Wins;
+  gameState.bannerText = snap.bannerText;
+  gameState.winnerText = snap.winnerText;
+  gameState.p1 = applyF(gameState.p1, snap.p1);
+  gameState.p2 = applyF(gameState.p2, snap.p2);
+  gameState.projectiles = snap.projectiles || [];
+  if (typeof snap.paused === "boolean" && snap.paused !== gameState.paused) {
+    setPaused(snap.paused, true);
+  } else {
+    syncPauseUI();
+  }
+
+  if (Array.isArray(snap.events)) {
+    for (const ev of snap.events) {
+      if (ev.k === "sfx" && sfx[ev.v]) sfx[ev.v](true);
+      else if (ev.k === "voice") playVoice(ev.v, ev.ch, ev.vol, 50, true);
+      else if (ev.k === "spark") spawnSparks(ev.x, ev.y, ev.c, ev.n, ev.s, true);
+      else if (ev.k === "call") spawnCallout(ev.t, ev.x, ev.y, ev.c, ev.sc, true);
+      else if (ev.k === "flash") {
+        gameState.flashAlpha = ev.a;
+        gameState.flashColor = ev.c;
+        gameState.shake = ev.sh || 0;
+      }
+    }
+  }
+}
+
+// ============================================================================
+// Input Handling (Keyboard + Multi-Touch Virtual Gamepad)
+// ============================================================================
+const keysDown = new Set();
+const keysJustPressed = new Set();
+
+const touchState = {
+  left: false, right: false, jump: false, block: false,
+  light: false, heavy: false, special: false, superMove: false,
+};
+const touchJustPressed = {
+  jump: false, light: false, heavy: false, special: false, superMove: false,
+};
+const activeTouchPointers = new Map();
+
+function syncTouchButtonsFromPointers() {
+  const counts = { left: 0, right: 0, jump: 0, block: 0, light: 0, heavy: 0, special: 0, superMove: 0 };
+  for (const act of activeTouchPointers.values()) {
+    if (act in counts) counts[act]++;
+  }
+  for (const act of Object.keys(counts)) {
+    touchState[act] = counts[act] > 0;
+  }
+  document.querySelectorAll(".tbtn[data-action]").forEach((btn) => {
+    btn.classList.toggle("active", !!touchState[btn.dataset.action]);
+  });
+}
+
+if (touchControlsEl) {
+  touchControlsEl.querySelectorAll(".tbtn[data-action]").forEach((btn) => {
+    const action = btn.dataset.action;
+    btn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      ensureAudio();
+      try { btn.setPointerCapture(e.pointerId); } catch {}
+      activeTouchPointers.set(e.pointerId, action);
+      if (action in touchJustPressed) touchJustPressed[action] = true;
+      syncTouchButtonsFromPointers();
+    });
+    const release = (e) => {
+      if (activeTouchPointers.has(e.pointerId)) {
+        activeTouchPointers.delete(e.pointerId);
+        syncTouchButtonsFromPointers();
+      }
+    };
+    btn.addEventListener("pointerup", release);
+    btn.addEventListener("pointercancel", release);
+    btn.addEventListener("lostpointercapture", release);
+  });
+}
+
+function updateTouchSkillLabels() {
+  if (!touchControlsEl) return;
+  const heroId = net.active ? net.myHero : p1Hero;
+  const m = MOVE_DATA[heroId];
+  const map = {
+    light: [m.light.shortName, "普攻"],
+    heavy: [m.heavy.shortName, heroId === "spidey" ? "空中可用" : "蓄能+20%"],
+    special: [m.special.shortName, heroId === "spidey" ? "遠程減速" : "迴旋飛盾"],
+    superMove: [m.super.shortName, "100%氣力"],
+  };
+  for (const [act, [title, sub]] of Object.entries(map)) {
+    const btn = touchControlsEl.querySelector(`.tbtn[data-action="${act}"]`);
+    if (btn) btn.innerHTML = `${title}<span>${sub}</span>`;
+  }
+}
+
+const PREVENT_SCROLL_CODES = new Set([
+  "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"
+]);
+
+window.addEventListener("keydown", (e) => {
+  if (pregameModal && !pregameModal.classList.contains("hidden")) return;
+  if (PREVENT_SCROLL_CODES.has(e.code)) e.preventDefault();
+  ensureAudio();
+
+  if ((e.code === "KeyP" || e.code === "Escape") && !e.repeat) {
+    if (canPauseNow() || gameState.paused) {
+      e.preventDefault();
+      togglePause();
+      return;
+    }
+  }
+  if (gameState.paused) return;
+
+  if (!keysDown.has(e.code)) {
+    keysJustPressed.add(e.code);
+  }
+  keysDown.add(e.code);
+
+  if (gameState.phase === "title" && (e.code === "Space" || e.code === "Enter")) {
+    if (!net.active) startNewMatch();
+  } else if (gameState.phase === "match_over" && (e.code === "Space" || e.code === "Enter")) {
+    triggerRematch();
+  }
+});
+
+window.addEventListener("keyup", (e) => {
+  keysDown.delete(e.code);
+});
+
+canvas.addEventListener("click", () => {
+  ensureAudio();
+  if (gameState.phase === "title") {
+    showPregameScreen("mode");
+  } else if (gameState.phase === "match_over") {
+    triggerRematch();
+  }
+});
+
+function triggerRematch() {
+  if (net.active) {
+    if (net.role === "host") resetRound(false);
+    else sendNet({ type: "rematch" });
+  } else {
+    startNewMatch();
+  }
+}
+
+function updateLocalSelectUI() {
+  if (!screenLocalSelect) return;
+  localSelectTitle.textContent = aiEnabled ? "🤖 1P 電腦對打：選擇雙方角色" : "👥 2P 雙人對打：選擇雙方角色";
+  p2ColHead.textContent = aiEnabled ? "電腦 AI 角色" : "2P 玩家角色";
+
+  screenLocalSelect.querySelectorAll(".hero-card-sm[data-slot='p1']").forEach((btn) => {
+    btn.classList.toggle("selected-mine", btn.dataset.hero === p1Hero);
+  });
+  screenLocalSelect.querySelectorAll(".hero-card-sm[data-slot='p2']").forEach((btn) => {
+    btn.classList.toggle("selected-p2", btn.dataset.hero === p2HeroOverride);
+  });
+
+  const nameMap = { spidey: "蜘蛛人", cap: "美國隊長" };
+  const p2Label = aiEnabled ? "電腦" : "2P";
+  localMatchupPreview.textContent = `1P ${nameMap[p1Hero]}  VS  ${p2Label} ${nameMap[p2HeroOverride]}`;
+  if (mirrorHintEl) {
+    mirrorHintEl.classList.toggle("hidden", p1Hero !== p2HeroOverride);
+  }
+}
+
+if (screenLocalSelect) {
+  screenLocalSelect.querySelectorAll(".hero-card-sm[data-slot]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const slot = btn.dataset.slot;
+      const hero = btn.dataset.hero === "cap" ? "cap" : "spidey";
+      if (slot === "p1") p1Hero = hero;
+      else p2HeroOverride = hero;
+      updateLocalSelectUI();
+      updateTouchSkillLabels();
+    });
+  });
+}
+
+if (btnMenu) {
+  btnMenu.addEventListener("click", () => {
+    if (net.active) {
+      updateLobbyUI();
+    } else {
+      showPregameScreen("mode");
+    }
+    btnMenu.blur();
+  });
+}
+
+if (mode1pAiBtn) {
+  mode1pAiBtn.addEventListener("click", () => {
+    if (net.active) leaveOnlineRoom(true);
+    aiEnabled = true;
+    updateLocalSelectUI();
+    showPregameScreen("local-select");
+  });
+}
+
+if (mode2pLocalBtn) {
+  mode2pLocalBtn.addEventListener("click", () => {
+    if (net.active) leaveOnlineRoom(true);
+    aiEnabled = false;
+    updateLocalSelectUI();
+    showPregameScreen("local-select");
+  });
+}
+
+if (modeOnlineBtn) {
+  modeOnlineBtn.addEventListener("click", () => {
+    updateLobbyUI();
+    if (!net.active && roomCodeInput) {
+      setTimeout(() => roomCodeInput.focus(), 50);
+    }
+  });
+}
+
+if (btnBackFromLocal) {
+  btnBackFromLocal.addEventListener("click", () => {
+    showPregameScreen("mode");
+  });
+}
+
+if (btnBackFromRoom) {
+  btnBackFromRoom.addEventListener("click", () => {
+    leaveOnlineRoom(true);
+    showPregameScreen("mode");
+  });
+}
+
+if (btnStartLocalFight) {
+  btnStartLocalFight.addEventListener("click", () => {
+    ensureAudio();
+    showPregameScreen("none");
+    updateTouchSkillLabels();
+    startNewMatch();
+  });
+}
+
+if (btnRandomRoom) {
+  btnRandomRoom.addEventListener("click", () => {
+    roomCodeInput.value = String(Math.floor(1000 + Math.random() * 9000));
+  });
+}
+
+if (btnEnterRoom) {
+  btnEnterRoom.addEventListener("click", () => {
+    const code = (roomCodeInput.value || "").replace(/\D/g, "").slice(0, 4);
+    roomCodeInput.value = code;
+    if (code.length !== 4) {
+      setRoomStatus("請輸入完整的 4 位數字房號（例如 4829）", "#f87171");
+      return;
+    }
+    enterOnlineRoom(code);
+  });
+}
+
+if (roomCodeInput) {
+  roomCodeInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") btnEnterRoom.click();
+  });
+}
+
+if (pickSpideyBtn) {
+  pickSpideyBtn.addEventListener("click", () => {
+    if (!net.active) return;
+    net.myHero = "spidey";
+    net.myReady = false;
+    sendNet({ type: "select", hero: net.myHero, ready: net.myReady });
+    updateLobbyUI();
+    updateTouchSkillLabels();
+  });
+}
+
+if (pickCapBtn) {
+  pickCapBtn.addEventListener("click", () => {
+    if (!net.active) return;
+    net.myHero = "cap";
+    net.myReady = false;
+    sendNet({ type: "select", hero: net.myHero, ready: net.myReady });
+    updateLobbyUI();
+    updateTouchSkillLabels();
+  });
+}
+
+if (btnReadyFight) {
+  btnReadyFight.addEventListener("click", () => {
+    if (!net.active || !net.peerJoined) return;
+    net.myReady = !net.myReady;
+    sendNet({ type: "select", hero: net.myHero, ready: net.myReady });
+    updateLobbyUI();
+    checkBothReadyToStart();
+  });
+}
+
+if (btnLeaveRoom) {
+  btnLeaveRoom.addEventListener("click", () => {
+    leaveOnlineRoom(false);
+    showPregameScreen("mode");
+    updateTouchSkillLabels();
+  });
+}
+
+btnTouch.addEventListener("click", () => {
+  touchMode = touchMode === "auto" ? "on" : touchMode === "on" ? "off" : "auto";
+  btnTouch.textContent = touchMode === "auto" ? "手把：自動" : touchMode === "on" ? "手把：顯示" : "手把：隱藏";
+  touchControlsEl.classList.toggle("visible", touchMode === "on");
+  touchControlsEl.classList.toggle("force-hidden", touchMode === "off");
+  btnTouch.blur();
+});
+
+btnBgm.addEventListener("click", () => {
+  bgmEnabled = !bgmEnabled;
+  btnBgm.textContent = bgmEnabled ? "音樂：開" : "音樂：關";
+  if (bgmEnabled && !gameState.paused) {
+    startBgm();
+  } else {
+    bgmAudio.pause();
+  }
+  btnBgm.blur();
+});
+
+btnSound.addEventListener("click", () => {
+  soundEnabled = !soundEnabled;
+  btnSound.textContent = soundEnabled ? "音效：開" : "音效：關";
+  btnSound.blur();
+});
+
+if (btnPause) {
+  btnPause.addEventListener("click", () => {
+    ensureAudio();
+    togglePause();
+    btnPause.blur();
+  });
+}
+
+if (btnPauseResume) {
+  btnPauseResume.addEventListener("click", () => {
+    ensureAudio();
+    if (gameState.paused) togglePause();
+    btnPauseResume.blur();
+  });
+}
+
+if (btnPauseRestart) {
+  btnPauseRestart.addEventListener("click", () => {
+    ensureAudio();
+    setPaused(false, true);
+    triggerRematch();
+    btnPauseRestart.blur();
+  });
+}
+
+if (btnPauseMenu) {
+  btnPauseMenu.addEventListener("click", () => {
+    setPaused(false, true);
+    if (net.active) {
+      updateLobbyUI();
+    } else {
+      showPregameScreen("mode");
+    }
+    btnPauseMenu.blur();
+  });
+}
+
+// ============================================================================
+// Fighter Definitions & Move Data (Balanced 180 HP, Cooldowns, Passives)
+// ============================================================================
+const MOVE_DATA = {
+  spidey: {
+    light: {
+      key: "F",
+      shortName: "連拳",
+      name: "蜘蛛連擊拳",
+      cooldown: 0.45,
+      startup: 0.07,
+      active: 0.14,
+      recovery: 0.13,
+      damage: 10,
+      knockbackX: 180,
+      knockbackY: -90,
+      range: 108,
+      dashVx: 240,
+      meterGain: 15,
+      pose: "spidey_kick",
+      heavy: false,
+      allowAir: true,
+    },
+    heavy: {
+      key: "G",
+      shortName: "飛踢",
+      name: "飛躍蜘蛛踢",
+      cooldown: 1.30,
+      startup: 0.12,
+      active: 0.24,
+      recovery: 0.19,
+      damage: 16,
+      knockbackX: 360,
+      knockbackY: -220,
+      range: 122,
+      dashVx: 400,
+      jumpVy: -360,
+      meterGain: 20,
+      pose: "spidey_kick",
+      heavy: true,
+      allowAir: true,
+    },
+    special: {
+      key: "H",
+      shortName: "蛛絲",
+      name: "蜘蛛絲衝擊波",
+      cooldown: 2.60,
+      startup: 0.13,
+      active: 0.12,
+      recovery: 0.22,
+      damage: 15,
+      knockbackX: 240,
+      knockbackY: -100,
+      meterGain: 18,
+      pose: "spidey_web",
+      projectile: "web",
+      allowAir: true,
+    },
+    super: {
+      key: "R",
+      shortName: "超必殺",
+      name: "究極蜘蛛網連舞",
+      cooldown: 1.00,
+      startup: 0.15,
+      active: 0.36,
+      recovery: 0.21,
+      damage: 32,
+      knockbackX: 500,
+      knockbackY: -340,
+      range: 136,
+      dashVx: 680,
+      pose: "spidey_kick",
+      heavy: true,
+      isSuper: true,
+      allowAir: true,
+    },
+  },
+  cap: {
+    light: {
+      key: "J",
+      shortName: "直拳",
+      name: "美隊直拳",
+      cooldown: 0.45,
+      startup: 0.08,
+      active: 0.14,
+      recovery: 0.14,
+      damage: 10,
+      knockbackX: 200,
+      knockbackY: -90,
+      range: 108,
+      dashVx: 210,
+      meterGain: 15,
+      pose: "cap_punch",
+      heavy: false,
+      allowAir: true,
+    },
+    heavy: {
+      key: "K",
+      shortName: "盾擊",
+      name: "盾牌猛擊",
+      cooldown: 1.35,
+      startup: 0.14,
+      active: 0.24,
+      recovery: 0.21,
+      damage: 16,
+      knockbackX: 400,
+      knockbackY: -210,
+      range: 120,
+      dashVx: 380,
+      meterGain: 20,
+      pose: "cap_bash",
+      heavy: true,
+      usesShieldPower: true,
+      allowAir: true,
+    },
+    special: {
+      key: "L",
+      shortName: "飛盾",
+      name: "汎合金飛盾",
+      cooldown: 2.65,
+      startup: 0.14,
+      active: 0.12,
+      recovery: 0.22,
+      damage: 15,
+      knockbackX: 280,
+      knockbackY: -140,
+      meterGain: 18,
+      pose: "cap_throw",
+      projectile: "shield",
+      usesShieldPower: true,
+      allowAir: true,
+    },
+    super: {
+      key: "U",
+      shortName: "超必殺",
+      name: "星辰正義衝鋒",
+      cooldown: 1.00,
+      startup: 0.16,
+      active: 0.38,
+      recovery: 0.22,
+      damage: 32,
+      knockbackX: 540,
+      knockbackY: -330,
+      range: 134,
+      dashVx: 650,
+      pose: "cap_bash",
+      heavy: true,
+      isSuper: true,
+      usesShieldPower: true,
+      allowAir: true,
+    },
+  },
+};
+
+function createFighter(id, x, facing) {
+  const isSpidey = id === "spidey";
+  return {
+    id,
+    name: isSpidey ? "SPIDER-MAN" : "CAPTAIN AMERICA",
+    zhName: isSpidey ? "蜘蛛人" : "美國隊長",
+    x,
+    y: GROUND_Y,
+    vx: 0,
+    vy: 0,
+    facing,
+    maxHp: 180,
+    hp: 180,
+    trailHp: 180,
+    meter: 0,
+    maxMeter: 100,
+    speed: isSpidey ? 345 : 275,
+    jumpForce: isSpidey ? -880 : -830,
+    maxAirJumps: isSpidey ? 1 : 0,
+    airJumpsLeft: isSpidey ? 1 : 0,
+    isGliding: false,
+    blockReduction: isSpidey ? 0.72 : 0.85,
+    state: "idle", // idle | move | jump | block | attack | hit | ko
+    stateTimer: 0,
+    currentMove: null,
+    currentMoveKey: null,
+    moveElapsed: 0,
+    moveHasHit: false,
+    cooldowns: { light: 0, heavy: 0, special: 0, super: 0 },
+    hasShield: true, // Cap temporarily loses shield while it flies
+    shieldChargedTimer: 0, // Cap passive: blocking empowers next shield attack +20%
+    slowTimer: 0,
+    combatIdleTimer: 0,
+    isRegening: false,
+    regenFxTimer: 0,
+    turnCooldown: 0,
+    alive: true,
+    koRotation: 0,
+    afterimages: [],
+    comboCount: 0,
+    comboTimer: 0,
+  };
+}
+
+// ============================================================================
+// Game State, Projectiles, Particles & Floating Callouts
+// ============================================================================
+const gameState = {
+  phase: "title", // title | intro | fighting | round_over | match_over
+  paused: false,
+  round: 1,
+  timer: 99,
+  phaseTimer: 0,
+  hitstop: 0,
+  shake: 0,
+  flashAlpha: 0,
+  flashColor: "#ffffff",
+  p1Wins: 0,
+  p2Wins: 0,
+  winnerText: "",
+  bannerText: "",
+  p1: createFighter("spidey", 250, 1),
+  p2: createFighter("cap", W - 250, -1),
+  projectiles: [],
+  particles: [],
+  callouts: [],
+};
+
+function canPauseNow() {
+  if (pregameModal && !pregameModal.classList.contains("hidden")) return false;
+  return gameState.phase === "intro" || gameState.phase === "fighting" || gameState.phase === "round_over";
+}
+
+function syncPauseUI() {
+  if (pauseOverlay) {
+    pauseOverlay.classList.toggle("hidden", !gameState.paused);
+  }
+  if (btnPause) {
+    btnPause.disabled = !canPauseNow() && !gameState.paused;
+    btnPause.textContent = gameState.paused ? "▶ 繼續" : "⏸ 暫停";
+    btnPause.classList.toggle("is-paused", !!gameState.paused);
+  }
+}
+
+function clearAllInputs() {
+  keysDown.clear();
+  activeTouchPointers.clear();
+  syncTouchButtonsFromPointers();
+  clearJustPressedInputs();
+}
+
+function setPaused(nextPaused, fromNet = false) {
+  const target = !!nextPaused;
+  if (target && !canPauseNow()) return;
+  const changed = gameState.paused !== target;
+  gameState.paused = target;
+  if (changed) {
+    clearAllInputs();
+    if (target) {
+      bgmAudio.pause();
+    } else if (bgmEnabled && (gameState.phase === "intro" || gameState.phase === "fighting" || gameState.phase === "round_over")) {
+      startBgm();
+      duckBgm(gameState.phase === "round_over");
+    }
+    if (net.active && net.role === "host" && net.conn && net.conn.open && !fromNet) {
+      sendNet(buildSnapshot());
+    }
+  }
+  syncPauseUI();
+}
+
+function togglePause() {
+  if (!canPauseNow() && !gameState.paused) return;
+  if (net.active && net.role === "guest") {
+    if (net.conn && net.conn.open) {
+      sendNet({ type: "pause", paused: !gameState.paused });
+    }
+    return;
+  }
+  setPaused(!gameState.paused);
+}
+
+function resetRound(keepWins = true) {
+  setPaused(false, true);
+  if (!keepWins) {
+    gameState.round = 1;
+    gameState.p1Wins = 0;
+    gameState.p2Wins = 0;
+  }
+  const p2Hero = p2HeroOverride || (p1Hero === "spidey" ? "cap" : "spidey");
+  gameState.p1 = createFighter(p1Hero, 250, 1);
+  gameState.p2 = createFighter(p2Hero, W - 250, -1);
+  gameState.projectiles = [];
+  gameState.particles = [];
+  gameState.callouts = [];
+  gameState.timer = 99;
+  gameState.hitstop = 0;
+  gameState.shake = 0;
+  gameState.flashAlpha = 0;
+  gameState.phase = "intro";
+  gameState.phaseTimer = 1.95;
+  gameState.bannerText = gameState.round === 3 ? "FINAL ROUND" : `ROUND ${gameState.round}`;
+  syncPauseUI();
+  startBgm();
+  duckBgm(false);
+  sfx.roundStart();
+  const rVoice = gameState.round === 1 ? "announcer_round1" : gameState.round === 2 ? "announcer_round2" : "announcer_final";
+  playVoice(rVoice, "announcer", 0.95, 200);
+}
+
+function startNewMatch() {
+  resetRound(false);
+}
+
+// ============================================================================
+// Effects Helpers
+// ============================================================================
+function spawnSparks(x, y, color, count = 14, speed = 280, fromNet = false) {
+  if (!fromNet) {
+    queueNetEvent({ k: "spark", x: Math.round(x), y: Math.round(y), c: color, n: count, s: speed });
+  }
+  for (let i = 0; i < count; i++) {
+    const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+    const spd = speed * (0.45 + Math.random() * 0.8);
+    gameState.particles.push({
+      x,
+      y,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd - 40,
+      life: 0.25 + Math.random() * 0.2,
+      maxLife: 0.45,
+      size: 3 + Math.random() * 5,
+      color,
+    });
+  }
+}
+
+function spawnCallout(text, x, y, color = "#fef08a", scale = 1, fromNet = false) {
+  if (!fromNet) {
+    queueNetEvent({ k: "call", t: text, x: Math.round(x), y: Math.round(y), c: color, sc: scale });
+  }
+  gameState.callouts.push({
+    text,
+    x,
+    y,
+    vy: -55,
+    life: 0.85,
+    maxLife: 0.85,
+    color,
+    scale,
+  });
+}
+
+// ============================================================================
+// Combat & Damage Resolution
+// ============================================================================
+function applyDamage(
+  attacker,
+  defender,
+  rawDamage,
+  kbX,
+  kbY,
+  hitX,
+  hitY,
+  isHeavy = false,
+  extraEffect = null,
+  moveKey = null,
+  isProjectile = false
+) {
+  if (!defender.alive || gameState.phase !== "fighting") return false;
+
+  // Reset out-of-combat idle regen timer for both combatants
+  attacker.combatIdleTimer = 0;
+  defender.combatIdleTimer = 0;
+
+  let dmg = rawDamage;
+  // Spider-Man passive: +15% aerial strike bonus!
+  if (attacker.id === "spidey" && attacker.y < GROUND_Y - 18 && !isProjectile) {
+    dmg = Math.round(dmg * 1.15);
+  }
+
+  // Check if attacker hit from behind defender's back (cross-up!)
+  const fromBack =
+    (hitX < defender.x && defender.facing === 1) ||
+    (hitX > defender.x && defender.facing === -1);
+
+  if (defender.state === "block" && defender.y >= GROUND_Y - 2 && !fromBack) {
+    const capShieldActive = defender.id === "cap" && defender.hasShield;
+    const red = capShieldActive ? 0.85 : defender.id === "cap" ? 0.62 : defender.blockReduction;
+
+    // Captain America enhanced shield blocks light attacks & projectiles with ZERO chip damage!
+    const zeroChip = capShieldActive && (moveKey === "light" || isProjectile);
+    const chip = zeroChip ? 0 : Math.max(1, Math.round(dmg * (1 - red)));
+
+    if (chip > 0) {
+      defender.hp = Math.max(1, defender.hp - chip);
+    }
+    defender.vx = capShieldActive ? 0 : Math.sign(defender.x - attacker.x || attacker.facing) * kbX * 0.42;
+    attacker.meter = Math.min(attacker.maxMeter, attacker.meter + 7);
+    defender.meter = Math.min(defender.maxMeter, defender.meter + (capShieldActive ? 12 : 9));
+
+    if (capShieldActive) {
+      defender.shieldChargedTimer = 2.5;
+      spawnCallout("盾牌格擋！蓄能 +20%", defender.x, defender.y - 180, "#60a5fa", 0.92);
+    } else {
+      spawnCallout("GUARD!", defender.x, defender.y - 165, "#93c5fd", 0.9);
+    }
+
+    sfx.block();
+    spawnSparks(hitX, hitY, capShieldActive ? "#60a5fa" : "#93c5fd", capShieldActive ? 14 : 10, 240);
+    gameState.hitstop = 0.04;
+    return true;
+  }
+
+  // Cross-Up Back Attack Bonus (+20% & bypasses frontal guard!)
+  if (fromBack) {
+    dmg = Math.round(dmg * 1.2);
+    spawnCallout("背面奇襲 +20%!", defender.x, defender.y - 208, "#f472b6", 1.05);
+  }
+
+  // Clean Hit!
+  defender.hp = Math.max(0, defender.hp - dmg);
+  attacker.meter = Math.min(attacker.maxMeter, attacker.meter + (isHeavy ? 14 : 10));
+  defender.meter = Math.min(defender.maxMeter, defender.meter + 12);
+
+  attacker.comboCount++;
+  attacker.comboTimer = 1.4;
+
+  const dir = attacker.x <= defender.x ? 1 : -1;
+  defender.vx = dir * kbX;
+  defender.vy = kbY;
+
+  if (extraEffect === "slow") {
+    defender.slowTimer = 1.5;
+  }
+
+  gameState.hitstop = isHeavy ? 0.085 : 0.045;
+  gameState.shake = isHeavy ? 12 : 5;
+  spawnSparks(hitX, hitY, isHeavy ? "#fde047" : "#fb923c", isHeavy ? 22 : 12, isHeavy ? 380 : 260);
+  spawnCallout(`-${dmg}`, defender.x, defender.y - 170, isHeavy ? "#ff4d6d" : "#fde047", isHeavy ? 1.25 : 1);
+
+  if (attacker.comboCount >= 2) {
+    spawnCallout(`${attacker.comboCount} HIT!`, attacker.x, attacker.y - 230, "#38bdf8", 1.05);
+  }
+
+  if (defender.hp <= 0) {
+    // DEATH / KO STATE!
+    defender.hp = 0;
+    defender.alive = false;
+    defender.state = "ko";
+    defender.currentMove = null;
+    defender.vx = dir * 320;
+    defender.vy = -340;
+    gameState.hitstop = 0.16;
+    gameState.shake = 18;
+    gameState.flashAlpha = 0.75;
+    gameState.flashColor = "#ffffff";
+    sfx.ko();
+    spawnSparks(hitX, hitY, "#ef4444", 32, 460);
+    endRound(attacker === gameState.p1 ? "p1" : "p2");
+  } else {
+    defender.state = "hit";
+    defender.stateTimer = isHeavy ? 0.32 : 0.21;
+    defender.currentMove = null;
+    if (isHeavy) sfx.heavyHit();
+    else sfx.punch();
+  }
+  return true;
+}
+
+function endRound(winnerKey) {
+  gameState.phase = "round_over";
+  gameState.phaseTimer = 2.6;
+  duckBgm(true);
+
+  const p1Label = `${gameState.p1.zhName} ${gameState.p1.name}`;
+  const p2Label = `${gameState.p2.zhName} ${gameState.p2.name}`;
+  const p1Voice = gameState.p1.id === "spidey" ? "announcer_spidey_win" : "announcer_cap_win";
+  const p2Voice = gameState.p2.id === "spidey" ? "announcer_spidey_win" : "announcer_cap_win";
+
+  if (winnerKey === "p1") {
+    gameState.p1Wins++;
+    gameState.bannerText = "K.O.!";
+    gameState.winnerText = `${p1Label} 獲勝！`;
+    playVoice("announcer_ko", "announcer", 0.98, 100);
+    setTimeout(() => playVoice(p1Voice, "announcer", 0.95, 100), 850);
+  } else if (winnerKey === "p2") {
+    gameState.p2Wins++;
+    gameState.bannerText = "K.O.!";
+    gameState.winnerText = `${p2Label} 獲勝！`;
+    playVoice("announcer_ko", "announcer", 0.98, 100);
+    setTimeout(() => playVoice(p2Voice, "announcer", 0.95, 100), 850);
+  } else {
+    gameState.bannerText = "TIME OVER";
+    playVoice("announcer_timeover", "announcer", 0.95, 100);
+    if (gameState.p1.hp > gameState.p2.hp) {
+      gameState.p1Wins++;
+      gameState.winnerText = `${gameState.p1.zhName} 血量領先獲勝！`;
+      setTimeout(() => playVoice(p1Voice, "announcer", 0.95, 100), 950);
+    } else if (gameState.p2.hp > gameState.p1.hp) {
+      gameState.p2Wins++;
+      gameState.winnerText = `${gameState.p2.zhName} 血量領先獲勝！`;
+      setTimeout(() => playVoice(p2Voice, "announcer", 0.95, 100), 950);
+    } else {
+      gameState.winnerText = "平手 DRAW GAME！";
+    }
+  }
+}
+
+// ============================================================================
+// Fighter Actions & AI
+// ============================================================================
+function startMove(fighter, moveKey) {
+  const move = MOVE_DATA[fighter.id][moveKey];
+  if (!move) return;
+  if (fighter.cooldowns[moveKey] > 0) return;
+  if (move.isSuper && fighter.meter < fighter.maxMeter) return;
+  if (move.projectile === "shield" && !fighter.hasShield) return;
+
+  fighter.cooldowns[moveKey] = move.cooldown;
+  fighter.combatIdleTimer = 0;
+
+  // Apply Captain America shield charge bonus (+20%) on shield skills
+  let empowered = false;
+  if (fighter.id === "cap" && move.usesShieldPower && fighter.shieldChargedTimer > 0) {
+    empowered = true;
+    fighter.shieldChargedTimer = 0;
+  }
+
+  const voiceCh = fighter === gameState.p1 ? "p1" : "p2";
+  if (move.isSuper) {
+    fighter.meter = 0;
+    gameState.flashAlpha = 0.65;
+    gameState.flashColor = fighter.id === "spidey" ? "#ef4444" : "#3b82f6";
+    gameState.hitstop = 0.1;
+    sfx.superMove();
+    spawnCallout(move.name + "!!", fighter.x, fighter.y - 210, "#facc15", 1.2);
+    playVoice(fighter.id === "spidey" ? "spidey_super" : "cap_super", voiceCh, 0.95, 400);
+  } else if (move.projectile === "web") {
+    sfx.webShoot();
+    playVoice("spidey_web", voiceCh, 0.86, 700);
+  } else if (move.projectile === "shield") {
+    sfx.shieldThrow();
+    playVoice("cap_throw", voiceCh, 0.88, 700);
+  } else if (moveKey === "heavy") {
+    playVoice(fighter.id === "spidey" ? "spidey_kick" : "cap_bash", voiceCh, 0.86, 750);
+  }
+
+  fighter.state = "attack";
+  fighter.currentMove = { ...move, empowered };
+  fighter.currentMoveKey = moveKey;
+  fighter.moveElapsed = 0;
+  fighter.moveHasHit = false;
+  fighter.isGliding = false;
+
+  if (move.jumpVy && fighter.y >= GROUND_Y - 2) {
+    fighter.vy = move.jumpVy;
+  }
+}
+
+function clearJustPressedInputs() {
+  keysJustPressed.clear();
+  for (const k of Object.keys(touchJustPressed)) {
+    touchJustPressed[k] = false;
+  }
+}
+
+function getLocalTouchAndWasdInput(alsoArrows = false) {
+  return {
+    left: keysDown.has("KeyA") || touchState.left || (alsoArrows && keysDown.has("ArrowLeft")),
+    right: keysDown.has("KeyD") || touchState.right || (alsoArrows && keysDown.has("ArrowRight")),
+    jump: keysJustPressed.has("KeyW") || touchJustPressed.jump || (alsoArrows && keysJustPressed.has("ArrowUp")),
+    jumpHeld: keysDown.has("KeyW") || touchState.jump || (alsoArrows && keysDown.has("ArrowUp")),
+    block: keysDown.has("KeyS") || touchState.block || (alsoArrows && keysDown.has("ArrowDown")),
+    light: keysJustPressed.has("KeyF") || touchJustPressed.light || (alsoArrows && (keysJustPressed.has("KeyJ") || keysJustPressed.has("Numpad1"))),
+    heavy: keysJustPressed.has("KeyG") || touchJustPressed.heavy || (alsoArrows && (keysJustPressed.has("KeyK") || keysJustPressed.has("Numpad2"))),
+    special: keysJustPressed.has("KeyH") || touchJustPressed.special || (alsoArrows && (keysJustPressed.has("KeyL") || keysJustPressed.has("Numpad3"))),
+    superMove: keysJustPressed.has("KeyR") || touchJustPressed.superMove || (alsoArrows && (keysJustPressed.has("KeyU") || keysJustPressed.has("Numpad0"))),
+  };
+}
+
+function getPlayerInput(playerKey) {
+  if (playerKey === "p1") {
+    return getLocalTouchAndWasdInput(false);
+  }
+  if (net.active && net.role === "host") {
+    const out = {
+      left: net.remoteHeld.left,
+      right: net.remoteHeld.right,
+      jump: net.remoteLatch.jump,
+      jumpHeld: net.remoteHeld.jumpHeld,
+      block: net.remoteHeld.block,
+      light: net.remoteLatch.light,
+      heavy: net.remoteLatch.heavy,
+      special: net.remoteLatch.special,
+      superMove: net.remoteLatch.superMove,
+    };
+    net.remoteLatch.jump = false;
+    net.remoteLatch.light = false;
+    net.remoteLatch.heavy = false;
+    net.remoteLatch.special = false;
+    net.remoteLatch.superMove = false;
+    return out;
+  }
+  if (aiEnabled) {
+    return computeAiInput(gameState.p2, gameState.p1, 1 / 60);
+  }
+  return {
+    left: keysDown.has("ArrowLeft"),
+    right: keysDown.has("ArrowRight"),
+    jump: keysJustPressed.has("ArrowUp"),
+    jumpHeld: keysDown.has("ArrowUp"),
+    block: keysDown.has("ArrowDown"),
+    light: keysJustPressed.has("KeyJ") || keysJustPressed.has("Numpad1"),
+    heavy: keysJustPressed.has("KeyK") || keysJustPressed.has("Numpad2"),
+    special: keysJustPressed.has("KeyL") || keysJustPressed.has("Numpad3"),
+    superMove: keysJustPressed.has("KeyU") || keysJustPressed.has("Numpad0"),
+  };
+}
+
+function getAiMemory(fighter) {
+  if (!fighter._ai) {
+    fighter._ai = {
+      actionCooldown: 0.25,
+      reactCooldown: 0,
+      blockHoldTimer: 0,
+      glideTimer: 0,
+      strafeTimer: 0,
+      strafeDir: 0,
+    };
+  }
+  return fighter._ai;
+}
+
+function computeAiInput(ai = gameState.p2, foe = gameState.p1, dt = 1 / 60) {
+  const mem = getAiMemory(ai);
+  const dist = Math.abs(ai.x - foe.x);
+  const towardDir = foe.x > ai.x ? 1 : -1;
+
+  const res = {
+    left: false,
+    right: false,
+    jump: false,
+    jumpHeld: false,
+    block: false,
+    light: false,
+    heavy: false,
+    special: false,
+    superMove: false,
+  };
+
+  if (gameState.phase !== "fighting" || !ai.alive) return res;
+
+  mem.actionCooldown = Math.max(0, mem.actionCooldown - dt);
+  mem.reactCooldown = Math.max(0, mem.reactCooldown - dt);
+  mem.blockHoldTimer = Math.max(0, mem.blockHoldTimer - dt);
+  mem.glideTimer = Math.max(0, mem.glideTimer - dt);
+  mem.strafeTimer = Math.max(0, mem.strafeTimer - dt);
+
+  // Hold block if currently committed to a block window
+  if (mem.blockHoldTimer > 0 && ai.y >= GROUND_Y - 2) {
+    res.block = true;
+    return res;
+  }
+
+  // Threat reaction: roll ONCE per reactCooldown window (prevents 60fps per-frame auto-block!)
+  const incomingProj = gameState.projectiles.some((p) => p.owner !== ai && Math.abs(p.x - ai.x) < 165);
+  const meleeThreat = foe.state === "attack" && dist < 135;
+  if ((incomingProj || meleeThreat) && mem.reactCooldown <= 0) {
+    mem.reactCooldown = 0.52;
+    const blockChance = ai.id === "cap" ? 0.34 : 0.24;
+    const r = Math.random();
+    if (r < blockChance && ai.y >= GROUND_Y - 2) {
+      mem.blockHoldTimer = 0.28 + Math.random() * 0.14;
+      res.block = true;
+      return res;
+    }
+    if (r < blockChance + (ai.id === "spidey" ? 0.28 : 0.14) && ai.y >= GROUND_Y - 2) {
+      // Jump over incoming threat / cross-up!
+      res.jump = true;
+      if (towardDir < 0) res.left = true;
+      else res.right = true;
+      if (ai.id === "spidey") mem.glideTimer = 0.45;
+      return res;
+    }
+  }
+
+  // Air movement & Spider-Man flight/double-jump
+  if (ai.y < GROUND_Y - 2) {
+    if (towardDir < 0) res.left = true;
+    else res.right = true;
+    if (ai.id === "spidey" && mem.glideTimer > 0) {
+      res.jumpHeld = true;
+    }
+    if (ai.id === "spidey" && ai.airJumpsLeft > 0 && ai.vy > 80 && dist < 160 && Math.random() < 0.08) {
+      res.jump = true;
+    }
+    if (dist < 115 && ai.cooldowns.heavy <= 0 && mem.actionCooldown <= 0) {
+      res.heavy = true;
+      mem.actionCooldown = 0.52;
+      return res;
+    }
+  } else {
+    // Ground spacing
+    if (dist > 130) {
+      if (towardDir < 0) res.left = true;
+      else res.right = true;
+    } else if (dist < 68 && mem.strafeTimer <= 0) {
+      mem.strafeTimer = 0.35;
+      mem.strafeDir = -towardDir;
+    }
+    if (mem.strafeTimer > 0) {
+      if (mem.strafeDir < 0) res.left = true;
+      else res.right = true;
+    }
+  }
+
+  if (mem.actionCooldown <= 0) {
+    if (ai.meter >= ai.maxMeter && ai.cooldowns.super <= 0 && dist < 300 && Math.random() < 0.55) {
+      res.superMove = true;
+      mem.actionCooldown = 0.75;
+    } else if (ai.id === "spidey" && ai.y >= GROUND_Y - 2 && dist < 165 && foe.state === "block" && Math.random() < 0.45) {
+      res.jump = true;
+      mem.glideTimer = 0.55;
+      mem.actionCooldown = 0.45;
+    } else if (dist < 112 && ai.cooldowns.light <= 0 && Math.random() < 0.65) {
+      res.light = true;
+      mem.actionCooldown = 0.44;
+    } else if (dist < 155 && ai.cooldowns.heavy <= 0 && Math.random() < 0.5) {
+      res.heavy = true;
+      mem.actionCooldown = 0.62;
+    } else if (dist > 175 && ai.cooldowns.special <= 0 && (ai.id === "spidey" || ai.hasShield) && Math.random() < 0.48) {
+      res.special = true;
+      mem.actionCooldown = 0.78;
+    } else {
+      mem.actionCooldown = 0.24;
+    }
+  }
+  return res;
+}
+
+// ============================================================================
+// Update Loop
+// ============================================================================
+function updateFighter(f, opp, input, dt) {
+  // Smooth trailing red damage bar
+  if (f.trailHp > f.hp) {
+    f.trailHp = Math.max(f.hp, f.trailHp - 42 * dt);
+  } else if (f.trailHp < f.hp) {
+    f.trailHp = f.hp;
+  }
+
+  // Cooldowns & timers
+  for (const k of Object.keys(f.cooldowns)) {
+    if (f.cooldowns[k] > 0) f.cooldowns[k] = Math.max(0, f.cooldowns[k] - dt);
+  }
+  if (f.slowTimer > 0) f.slowTimer = Math.max(0, f.slowTimer - dt);
+  if (f.shieldChargedTimer > 0) f.shieldChargedTimer = Math.max(0, f.shieldChargedTimer - dt);
+  if (f.turnCooldown > 0) f.turnCooldown = Math.max(0, f.turnCooldown - dt);
+  if (f.comboTimer > 0) {
+    f.comboTimer -= dt;
+    if (f.comboTimer <= 0) f.comboCount = 0;
+  }
+
+  // Out-of-combat Auto-Regeneration (+6 HP/s after 2.6s without fighting)
+  f.isRegening = false;
+  if (gameState.phase === "fighting" && f.alive && f.state !== "attack" && f.state !== "hit") {
+    f.combatIdleTimer += dt;
+    if (f.combatIdleTimer >= 2.6 && f.hp < f.maxHp) {
+      f.hp = Math.min(f.maxHp, f.hp + 6 * dt);
+      f.trailHp = Math.max(f.trailHp, f.hp);
+      f.isRegening = true;
+      f.regenFxTimer -= dt;
+      if (f.regenFxTimer <= 0) {
+        f.regenFxTimer = 0.45;
+        gameState.particles.push({
+          x: f.x + (Math.random() - 0.5) * 44,
+          y: f.y - 40 - Math.random() * 110,
+          vx: 0,
+          vy: -45,
+          life: 0.5,
+          maxLife: 0.5,
+          size: 4,
+          color: "#4ade80",
+        });
+      }
+    }
+  }
+
+  // Update afterimages
+  for (let i = f.afterimages.length - 1; i >= 0; i--) {
+    f.afterimages[i].alpha -= 3.2 * dt;
+    if (f.afterimages[i].alpha <= 0) f.afterimages.splice(i, 1);
+  }
+
+  const speedMult = f.slowTimer > 0 ? 0.55 : 1;
+
+  if (f.state === "ko") {
+    f.vy += GRAVITY * dt;
+    f.x += f.vx * dt;
+    f.y += f.vy * dt;
+    if (f.y >= GROUND_Y) {
+      f.y = GROUND_Y;
+      f.vy = 0;
+      f.vx *= 0.8;
+    }
+    const maxKoAngle = f.id === "spidey" ? 0.65 : 1.05;
+    f.koRotation = Math.min(maxKoAngle, f.koRotation + 4.0 * dt);
+    f.x = Math.max(STAGE_LEFT, Math.min(STAGE_RIGHT, f.x));
+    return;
+  }
+
+  if (f.state === "hit") {
+    f.stateTimer -= dt;
+    f.vy += GRAVITY * dt;
+    f.x += f.vx * dt;
+    f.y += f.vy * dt;
+    if (f.y >= GROUND_Y) {
+      f.y = GROUND_Y;
+      f.vy = 0;
+      f.vx *= 0.84;
+    }
+    if (f.stateTimer <= 0 && f.y >= GROUND_Y - 1) {
+      f.state = "idle";
+      f.vx = 0;
+    }
+    f.x = Math.max(STAGE_LEFT, Math.min(STAGE_RIGHT, f.x));
+    return;
+  }
+
+  // Facing update: do NOT auto-turn while attacking or holding block (enables jump-over cross-up attacks!)
+  if (f.state !== "attack" && f.state !== "block" && f.turnCooldown <= 0 && opp.x !== f.x) {
+    const desired = opp.x > f.x ? 1 : -1;
+    if (desired !== f.facing) {
+      f.facing = desired;
+      f.turnCooldown = 0.22;
+    }
+  }
+
+  if (f.state === "attack" && f.currentMove) {
+    const m = f.currentMove;
+    f.moveElapsed += dt;
+
+    // Dash velocity during active frames
+    if (m.dashVx && f.moveElapsed >= m.startup && f.moveElapsed <= m.startup + m.active) {
+      f.vx = f.facing * m.dashVx * speedMult;
+      if (m.isSuper && Math.random() < 0.7) {
+        f.afterimages.push({ x: f.x, y: f.y, facing: f.facing, pose: m.pose, alpha: 0.55 });
+      }
+    } else if (f.y >= GROUND_Y - 1) {
+      f.vx *= 0.82;
+    }
+
+    // Spawn projectile on exact transition into active window
+    if (m.projectile && !f.moveHasHit && f.moveElapsed >= m.startup) {
+      f.moveHasHit = true;
+      const projDmg = m.empowered ? Math.round(m.damage * 1.2) : m.damage;
+      if (m.projectile === "web") {
+        gameState.projectiles.push({
+          type: "web",
+          owner: f,
+          x: f.x + f.facing * 72,
+          y: f.y - 98,
+          vx: f.facing * 580,
+          damage: projDmg,
+          kbX: m.knockbackX,
+          kbY: m.knockbackY,
+          radius: 26,
+          spin: 0,
+          returning: false,
+        });
+      } else if (m.projectile === "shield") {
+        f.hasShield = false;
+        gameState.projectiles.push({
+          type: "shield",
+          owner: f,
+          x: f.x + f.facing * 68,
+          y: f.y - 102,
+          vx: f.facing * 590,
+          startX: f.x,
+          damage: projDmg,
+          kbX: m.knockbackX,
+          kbY: m.knockbackY,
+          radius: 30,
+          spin: 0,
+          returning: false,
+          hitOnReturn: false,
+          hitOnOut: false,
+        });
+      }
+    }
+
+    // Melee hit detection during active window (supports aerial attacks!)
+    if (!m.projectile && !f.moveHasHit && f.moveElapsed >= m.startup && f.moveElapsed <= m.startup + m.active) {
+      const reachX = f.x + f.facing * (m.range * 0.65);
+      const dx = Math.abs(opp.x - reachX);
+      const dy = Math.abs(opp.y - f.y);
+      if (dx < m.range * 0.65 && dy < 125 && opp.alive) {
+        f.moveHasHit = true;
+        const dmg = m.empowered ? Math.round(m.damage * 1.2) : m.damage;
+        applyDamage(
+          f,
+          opp,
+          dmg,
+          m.knockbackX,
+          m.knockbackY,
+          f.x,
+          opp.y - 95,
+          m.heavy,
+          null,
+          f.currentMoveKey,
+          false
+        );
+      }
+    }
+
+    // Gravity & movement during attack
+    f.vy += GRAVITY * dt;
+    f.x += f.vx * dt;
+    f.y += f.vy * dt;
+    if (f.y >= GROUND_Y) {
+      f.y = GROUND_Y;
+      f.vy = 0;
+      f.airJumpsLeft = f.maxAirJumps;
+    }
+
+    if (f.moveElapsed >= m.startup + m.active + m.recovery) {
+      f.state = "idle";
+      f.currentMove = null;
+      f.currentMoveKey = null;
+      f.vx = 0;
+    }
+    f.x = Math.max(STAGE_LEFT, Math.min(STAGE_RIGHT, f.x));
+    return;
+  }
+
+  // Normal control during fighting phase
+  f.isGliding = false;
+  if (gameState.phase === "fighting" && f.alive) {
+    if (input.superMove && f.meter >= f.maxMeter && f.cooldowns.super <= 0) {
+      startMove(f, "super");
+      return;
+    }
+    if (input.special && f.cooldowns.special <= 0 && !(f.id === "cap" && !f.hasShield)) {
+      startMove(f, "special");
+      return;
+    }
+    if (input.heavy && f.cooldowns.heavy <= 0) {
+      startMove(f, "heavy");
+      return;
+    }
+    if (input.light && f.cooldowns.light <= 0) {
+      startMove(f, "light");
+      return;
+    }
+
+    if (input.block && f.y >= GROUND_Y - 1) {
+      f.state = "block";
+      f.vx = 0;
+    } else {
+      let moveX = 0;
+      if (input.left) moveX -= 1;
+      if (input.right) moveX += 1;
+
+      const airborne = f.y < GROUND_Y - 1;
+      const airBoost = airborne && f.id === "spidey" ? 1.22 : 1.0;
+      f.vx = moveX * f.speed * speedMult * airBoost;
+
+      // Ground Jump
+      if (input.jump && !airborne) {
+        f.vy = f.jumpForce;
+        sfx.jump();
+      } else if (input.jump && airborne && f.airJumpsLeft > 0) {
+        // Spider-Man Air Double-Jump / Web-Swing Flight!
+        f.airJumpsLeft--;
+        f.vy = -730;
+        sfx.jump();
+        spawnSparks(f.x, f.y - 60, "#bae6fd", 8, 180);
+        spawnCallout("空中飛躍!", f.x, f.y - 165, "#7dd3fc", 0.85);
+      }
+
+      // Spider-Man Web-Glide (hold W while descending in midair)
+      if (airborne && f.id === "spidey" && input.jumpHeld && f.vy > 140) {
+        f.vy = 165;
+        f.isGliding = true;
+      }
+
+      f.state = airborne ? "jump" : moveX !== 0 ? "move" : "idle";
+    }
+  } else {
+    f.vx = 0;
+    if (f.y >= GROUND_Y - 1) f.state = "idle";
+  }
+
+  f.vy += GRAVITY * dt;
+  f.x += f.vx * dt;
+  f.y += f.vy * dt;
+  if (f.y >= GROUND_Y) {
+    f.y = GROUND_Y;
+    f.vy = 0;
+    f.airJumpsLeft = f.maxAirJumps;
+    f.isGliding = false;
+  }
+  f.x = Math.max(STAGE_LEFT, Math.min(STAGE_RIGHT, f.x));
+}
+
+function updateProjectiles(dt) {
+  for (let i = gameState.projectiles.length - 1; i >= 0; i--) {
+    const p = gameState.projectiles[i];
+    const opp = p.owner === gameState.p1 ? gameState.p2 : gameState.p1;
+    p.x += p.vx * dt;
+    p.spin += 14 * dt;
+
+    if (p.type === "shield") {
+      // Boomerang return after traveling 390px or hitting stage wall
+      if (!p.returning && (Math.abs(p.x - p.startX) > 390 || p.x < 40 || p.x > W - 40)) {
+        p.returning = true;
+      }
+      if (p.returning) {
+        const dx = p.owner.x - p.x;
+        const dy = (p.owner.y - 102) - p.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 42 || !p.owner.alive) {
+          p.owner.hasShield = true;
+          gameState.projectiles.splice(i, 1);
+          continue;
+        }
+        const spd = 640;
+        p.vx = (dx / dist) * spd;
+        p.y += (dy / dist) * spd * dt;
+      }
+
+      // Hit opponent
+      if (opp.alive && Math.abs(p.x - opp.x) < 48 && Math.abs(p.y - (opp.y - 95)) < 85) {
+        if (!p.returning && !p.hitOnOut) {
+          p.hitOnOut = true;
+          applyDamage(p.owner, opp, p.damage, p.kbX, p.kbY, p.x, p.y, true, null, "special", true);
+          p.returning = true;
+        } else if (p.returning && !p.hitOnReturn) {
+          p.hitOnReturn = true;
+          applyDamage(p.owner, opp, 5, 160, -80, p.x, p.y, false, null, "special", true);
+        }
+      }
+    } else if (p.type === "web") {
+      // Trail web sparkles
+      if (Math.random() < 0.6) {
+        gameState.particles.push({
+          x: p.x - Math.sign(p.vx) * 20,
+          y: p.y + (Math.random() - 0.5) * 14,
+          vx: -Math.sign(p.vx) * 40,
+          vy: (Math.random() - 0.5) * 30,
+          life: 0.2,
+          maxLife: 0.2,
+          size: 3,
+          color: "#bae6fd",
+        });
+      }
+      if (opp.alive && Math.abs(p.x - opp.x) < 46 && Math.abs(p.y - (opp.y - 95)) < 85) {
+        applyDamage(p.owner, opp, p.damage, p.kbX, p.kbY, p.x, p.y, false, "slow", "special", true);
+        spawnSparks(p.x, p.y, "#e0f2fe", 16, 260);
+        gameState.projectiles.splice(i, 1);
+        continue;
+      }
+      if (p.x < -80 || p.x > W + 80) {
+        gameState.projectiles.splice(i, 1);
+      }
+    }
+  }
+}
+
+function resolvePushbox() {
+  const { p1, p2 } = gameState;
+  if (!p1.alive || !p2.alive) return;
+  // Allow airborne fighters to jump cleanly over the opponent's head for back attacks!
+  if (p1.y < GROUND_Y - 85 || p2.y < GROUND_Y - 85) return;
+  const minGap = 62;
+  const dx = p2.x - p1.x;
+  if (Math.abs(dx) < minGap && Math.abs(p1.y - p2.y) < 95) {
+    const push = (minGap - Math.abs(dx)) * 0.5;
+    const sign = dx >= 0 ? 1 : -1;
+    p1.x = Math.max(STAGE_LEFT, p1.x - sign * push);
+    p2.x = Math.min(STAGE_RIGHT, p2.x + sign * push);
+  }
+}
+
+function update(dt) {
+  if (gameState.paused || (pregameModal && !pregameModal.classList.contains("hidden"))) {
+    clearJustPressedInputs();
+    return;
+  }
+  if (gameState.flashAlpha > 0) {
+    gameState.flashAlpha = Math.max(0, gameState.flashAlpha - 2.2 * dt);
+  }
+  if (gameState.shake > 0) {
+    gameState.shake = Math.max(0, gameState.shake - 40 * dt);
+  }
+
+  for (let i = gameState.particles.length - 1; i >= 0; i--) {
+    const pt = gameState.particles[i];
+    pt.x += pt.vx * dt;
+    pt.y += pt.vy * dt;
+    pt.vy += 400 * dt;
+    pt.life -= dt;
+    if (pt.life <= 0) gameState.particles.splice(i, 1);
+  }
+  for (let i = gameState.callouts.length - 1; i >= 0; i--) {
+    const c = gameState.callouts[i];
+    c.y += c.vy * dt;
+    c.life -= dt;
+    if (c.life <= 0) gameState.callouts.splice(i, 1);
+  }
+
+  // Online Guest: stream local input to Host and let Host snapshots drive state
+  if (net.active && net.role === "guest") {
+    if (gameState.phase === "fighting") {
+      const inp = getLocalTouchAndWasdInput(true);
+      if (inp.jump) net.guestLatch.jump = true;
+      if (inp.light) net.guestLatch.light = true;
+      if (inp.heavy) net.guestLatch.heavy = true;
+      if (inp.special) net.guestLatch.special = true;
+      if (inp.superMove) net.guestLatch.superMove = true;
+
+      net.snapTick++;
+      if (
+        net.snapTick % 2 === 0 ||
+        net.guestLatch.jump || net.guestLatch.light || net.guestLatch.heavy || net.guestLatch.special || net.guestLatch.superMove
+      ) {
+        sendNet({
+          type: "input",
+          state: {
+            left: inp.left,
+            right: inp.right,
+            jumpHeld: inp.jumpHeld,
+            block: inp.block,
+            jump: net.guestLatch.jump,
+            light: net.guestLatch.light,
+            heavy: net.guestLatch.heavy,
+            special: net.guestLatch.special,
+            superMove: net.guestLatch.superMove,
+          },
+        });
+        net.guestLatch.jump = false;
+        net.guestLatch.light = false;
+        net.guestLatch.heavy = false;
+        net.guestLatch.special = false;
+        net.guestLatch.superMove = false;
+      }
+    }
+    clearJustPressedInputs();
+    return;
+  }
+
+  if (gameState.phase === "title" || gameState.phase === "match_over") {
+    clearJustPressedInputs();
+    return;
+  }
+
+  if (gameState.hitstop > 0) {
+    gameState.hitstop -= dt;
+    clearJustPressedInputs();
+    return;
+  }
+
+  if (gameState.phase === "intro") {
+    gameState.phaseTimer -= dt;
+    if (gameState.phaseTimer < 0.55) {
+      gameState.bannerText = "FIGHT!";
+    }
+    if (gameState.phaseTimer <= 0) {
+      gameState.phase = "fighting";
+      gameState.bannerText = "";
+    }
+  } else if (gameState.phase === "fighting") {
+    gameState.timer -= dt;
+    if (gameState.timer <= 0) {
+      gameState.timer = 0;
+      endRound("timeout");
+    }
+  } else if (gameState.phase === "round_over") {
+    gameState.phaseTimer -= dt;
+    if (gameState.phaseTimer <= 0) {
+      if (gameState.p1Wins >= 2 || gameState.p2Wins >= 2) {
+        gameState.phase = "match_over";
+        gameState.bannerText = gameState.p1Wins > gameState.p2Wins
+          ? `${gameState.p1.name} WINS!`
+          : `${gameState.p2.name} WINS!`;
+        syncPauseUI();
+      } else {
+        gameState.round++;
+        resetRound(true);
+      }
+    }
+  }
+
+  const in1 = getPlayerInput("p1");
+  const in2 = getPlayerInput("p2");
+  updateFighter(gameState.p1, gameState.p2, in1, dt);
+  updateFighter(gameState.p2, gameState.p1, in2, dt);
+  resolvePushbox();
+  updateProjectiles(dt);
+
+  if (net.active && net.role === "host" && net.conn && net.conn.open) {
+    net.snapTick++;
+    if (net.snapTick % 2 === 0 || net.pendingEvents.length > 0) {
+      sendNet(buildSnapshot());
+    }
+  }
+
+  clearJustPressedInputs();
+}
+
+// ============================================================================
+// Rendering
+// ============================================================================
+function getFighterSpriteKey(f) {
+  if (f.state === "ko" || f.state === "hit") {
+    return f.id === "spidey" ? "spidey_hit" : "cap_hit";
+  }
+  if (f.state === "attack" && f.currentMove) {
+    return f.currentMove.pose;
+  }
+  if (f.id === "cap" && !f.hasShield) {
+    return "cap_throw";
+  }
+  return f.id === "spidey" ? "spidey_idle" : "cap_idle";
+}
+
+function drawFighter(f, timeSec) {
+  const spriteKey = getFighterSpriteKey(f);
+  const img = assets[spriteKey];
+  if (!img || !img.complete) return;
+
+  // Target display height ~190px (scaled proportionally per pose)
+  const baseIdleH = f.id === "spidey" ? assets.spidey_idle.height : assets.cap_idle.height;
+  const targetScale = 192 / (baseIdleH || 340);
+
+  // Ground shadow
+  const airRatio = Math.max(0.35, 1 - (GROUND_Y - f.y) / 360);
+  ctx.save();
+  ctx.fillStyle = "rgba(0, 0, 0, 0.42)";
+  ctx.beginPath();
+  ctx.ellipse(f.x, GROUND_Y + 4, 54 * airRatio, 13 * airRatio, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Afterimages for Super Moves
+  for (const aft of f.afterimages) {
+    const aImg = assets[aft.pose];
+    if (!aImg) continue;
+    ctx.save();
+    ctx.globalAlpha = aft.alpha * 0.6;
+    ctx.translate(aft.x, aft.y);
+    ctx.scale(aft.facing, 1);
+    const aw = aImg.width * targetScale;
+    const ah = aImg.height * targetScale;
+    ctx.drawImage(aImg, -aw / 2, -ah, aw, ah);
+    ctx.restore();
+  }
+
+  ctx.save();
+  ctx.translate(f.x, f.y);
+
+  // Subtle breathing / walk bobbing
+  let bobY = 0;
+  let tilt = 0;
+  if (f.state === "idle") {
+    bobY = Math.sin(timeSec * 6) * 2.5;
+  } else if (f.state === "move") {
+    bobY = Math.abs(Math.sin(timeSec * 14)) * -6;
+    tilt = f.vx * 0.00025;
+  } else if (f.state === "ko") {
+    ctx.translate(0, -34);
+    ctx.rotate(-f.facing * f.koRotation);
+    ctx.translate(0, 14);
+  }
+
+  if (f.state !== "ko") {
+    ctx.rotate(tilt);
+  }
+  ctx.scale(f.facing, 1);
+
+  const drawW = img.width * targetScale;
+  const drawH = img.height * targetScale;
+
+  // Spider-Man Web-Glide visual (thin web strand up into the sky while gliding!)
+  if (f.id === "spidey" && f.isGliding) {
+    ctx.save();
+    ctx.strokeStyle = "rgba(224, 242, 254, 0.85)";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(22, -110);
+    ctx.lineTo(65, -240);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Hit flash / Slow tint / Super aura / Cap Shield Charge aura / Regen green glow
+  if (f.state === "attack" && f.currentMove && f.currentMove.isSuper) {
+    ctx.shadowColor = f.id === "spidey" ? "#ef4444" : "#38bdf8";
+    ctx.shadowBlur = 22;
+  } else if (f.id === "cap" && f.shieldChargedTimer > 0) {
+    ctx.shadowColor = "#60a5fa";
+    ctx.shadowBlur = 18;
+  } else if (f.isRegening) {
+    ctx.shadowColor = "#4ade80";
+    ctx.shadowBlur = 14;
+  } else if (f.slowTimer > 0) {
+    ctx.shadowColor = "#7dd3fc";
+    ctx.shadowBlur = 14;
+  }
+
+  // Mirror Match alternate 2P suit color so players can easily tell same-character fighters apart
+  const isMirrorP2 = f === gameState.p2 && gameState.p1.id === gameState.p2.id;
+  if (isMirrorP2) {
+    ctx.filter = f.id === "spidey" ? "hue-rotate(-26deg) saturate(1.18)" : "hue-rotate(28deg) saturate(1.1)";
+  }
+
+  ctx.drawImage(img, -drawW / 2, -drawH + bobY, drawW, drawH);
+  ctx.filter = "none";
+
+  // Overhead 1P / 2P / AI badge (especially helpful in mirror matches)
+  if (f.alive) {
+    ctx.save();
+    ctx.scale(f.facing, 1); // un-flip text
+    const tagTxt = f === gameState.p1 ? "1P" : aiEnabled ? "AI" : "2P";
+    const tagColor = f === gameState.p1 ? "#ef4444" : "#3b82f6";
+    const tagY = -drawH + bobY - 12;
+    ctx.font = "900 12px Consolas, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = tagColor;
+    ctx.fillRect(-15, tagY - 9, 30, 17);
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(-15, tagY - 9, 30, 17);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(tagTxt, 0, tagY);
+    ctx.restore();
+  }
+
+  // Guard energy barrier visual when blocking
+  if (f.state === "block") {
+    const capShield = f.id === "cap" && f.hasShield;
+    ctx.strokeStyle = f.id === "spidey"
+      ? "rgba(248, 113, 113, 0.85)"
+      : capShield
+        ? "rgba(96, 165, 250, 0.96)"
+        : "rgba(148, 163, 184, 0.7)";
+    ctx.fillStyle = f.id === "spidey"
+      ? "rgba(239, 68, 68, 0.16)"
+      : capShield
+        ? "rgba(59, 130, 246, 0.24)"
+        : "rgba(148, 163, 184, 0.14)";
+    ctx.lineWidth = capShield ? 5 : 4;
+    ctx.beginPath();
+    ctx.arc(28, -98, capShield ? 76 : 70, -Math.PI * 0.45, Math.PI * 0.45);
+    ctx.stroke();
+    ctx.fill();
+  }
+
+  // Attack kinetic slash / shockwave arc during active frames
+  if (
+    f.state === "attack" &&
+    f.currentMove &&
+    !f.currentMove.projectile &&
+    f.moveElapsed >= f.currentMove.startup &&
+    f.moveElapsed <= f.currentMove.startup + f.currentMove.active
+  ) {
+    ctx.strokeStyle = f.currentMove.empowered
+      ? "rgba(250, 204, 21, 0.96)"
+      : f.id === "spidey"
+        ? "rgba(255, 230, 120, 0.9)"
+        : "rgba(147, 197, 253, 0.95)";
+    ctx.lineWidth = f.currentMove.heavy ? 6 : 4;
+    ctx.beginPath();
+    ctx.arc(54, -95, f.currentMove.heavy ? 52 : 36, -0.9, 0.9);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function drawProjectiles() {
+  for (const p of gameState.projectiles) {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    if (p.type === "web") {
+      ctx.scale(Math.sign(p.vx), 1);
+      const img = assets.web_blast;
+      if (img && img.complete) {
+        ctx.drawImage(img, -56, -30, 112, 60);
+      }
+    } else if (p.type === "shield") {
+      ctx.rotate(p.spin);
+      const img = assets.cap_shield_spin;
+      if (img && img.complete) {
+        ctx.drawImage(img, -34, -34, 68, 68);
+      }
+    }
+    ctx.restore();
+  }
+}
+
+function drawArcadeHUD() {
+  const { p1, p2 } = gameState;
+  const barY = 28;
+  const barH = 24;
+  const barW = 315;
+  const centerGap = 76;
+  const p1BarX = W / 2 - centerGap / 2 - barW;
+  const p2BarX = W / 2 + centerGap / 2;
+
+  const portSize = 56;
+  const p1PortX = p1BarX - portSize - 8;
+  const p2PortX = p2BarX + barW + 8;
+  const portY = barY - 12;
+
+  ctx.save();
+
+  // Character Portraits beside Health Bars
+  function drawPortrait(px, py, imgKey, fighter, accentColor) {
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(px - 3, py - 3, portSize + 6, portSize + 6);
+    const pImg = assets[imgKey];
+    if (pImg && pImg.complete) {
+      ctx.drawImage(pImg, px, py, portSize, portSize);
+    }
+    const lowHp = fighter.hp > 0 && fighter.hp <= fighter.maxHp * 0.25;
+    ctx.strokeStyle = fighter.isRegening
+      ? "#4ade80"
+      : lowHp
+        ? "#ef4444"
+        : accentColor;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(px, py, portSize, portSize);
+  }
+
+  const p1PortKey = p1.id === "spidey" ? "portrait_spidey" : "portrait_cap";
+  const p2PortKey = p2.id === "spidey" ? "portrait_spidey" : "portrait_cap";
+  drawPortrait(p1PortX, portY, p1PortKey, p1, p1.id === "spidey" ? "#f87171" : "#60a5fa");
+  drawPortrait(p2PortX, portY, p2PortKey, p2, p2.id === "spidey" ? "#f87171" : "#60a5fa");
+
+  // Score/Tag header row
+  ctx.font = "900 14px Consolas, 'Microsoft JhengHei', sans-serif";
+  ctx.textBaseline = "bottom";
+  ctx.strokeStyle = "#000000";
+  ctx.lineWidth = 4;
+  ctx.fillStyle = p1.id === "spidey" ? "#fca5a5" : "#93c5fd";
+  ctx.textAlign = "left";
+  const p1Title = `1P  ${p1.zhName} ${p1.name}`;
+  ctx.strokeText(p1Title, p1BarX, barY - 4);
+  ctx.fillText(p1Title, p1BarX, barY - 4);
+  ctx.fillStyle = p2.id === "spidey" ? "#fca5a5" : "#93c5fd";
+  ctx.textAlign = "right";
+  const p2Tag = aiEnabled ? "AI" : "2P";
+  const p2Title = `${p2.zhName} ${p2.name}  ${p2Tag}`;
+  ctx.strokeText(p2Title, p2BarX + barW, barY - 4);
+  ctx.fillText(p2Title, p2BarX + barW, barY - 4);
+
+  // Health Bar Frames (SF2 style: red underneath, yellow drains from outer edge toward center KO!)
+  function drawBar(x, fighter, alignRightToCenter) {
+    ctx.fillStyle = "#111827";
+    ctx.fillRect(x - 3, barY - 3, barW + 6, barH + 6);
+    ctx.fillStyle = "#dc2626";
+    ctx.fillRect(x, barY, barW, barH);
+
+    // Trailing orange damage flash
+    const trailW = (fighter.trailHp / fighter.maxHp) * barW;
+    ctx.fillStyle = "#fb923c";
+    if (alignRightToCenter) {
+      ctx.fillRect(x + (barW - trailW), barY, trailW, barH);
+    } else {
+      ctx.fillRect(x, barY, trailW, barH);
+    }
+
+    // Remaining HP (turns bright green-gold while auto-regenerating!)
+    const hpW = (fighter.hp / fighter.maxHp) * barW;
+    ctx.fillStyle = fighter.isRegening
+      ? "#86efac"
+      : fighter.hp <= fighter.maxHp * 0.25
+        ? "#f59e0b"
+        : "#facc15";
+    if (alignRightToCenter) {
+      ctx.fillRect(x + (barW - hpW), barY, hpW, barH);
+    } else {
+      ctx.fillRect(x, barY, hpW, barH);
+    }
+
+    ctx.strokeStyle = fighter.isRegening ? "#4ade80" : "#ffffff";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x, barY, barW, barH);
+  }
+
+  drawBar(p1BarX, p1, true);
+  drawBar(p2BarX, p2, false);
+
+  // Center KO Emblem + Timer
+  ctx.fillStyle = "#1e3a8a";
+  ctx.fillRect(W / 2 - 30, barY - 4, 60, 32);
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(W / 2 - 30, barY - 4, 60, 32);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "900 21px Impact, Arial Black, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("KO", W / 2, barY + 12);
+
+  const tStr = String(Math.ceil(gameState.timer)).padStart(2, "0");
+  ctx.font = "900 30px Consolas, monospace";
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = "#000000";
+  ctx.strokeText(tStr, W / 2, barY + 50);
+  ctx.fillStyle = gameState.timer <= 15 ? "#f87171" : "#fb923c";
+  ctx.fillText(tStr, W / 2, barY + 50);
+
+  // HP numbers + Auto-Regen + Passive Status + Round Win Badges
+  ctx.font = "800 12px Consolas, 'Microsoft JhengHei', sans-serif";
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#000000";
+  ctx.textBaseline = "top";
+
+  function getTraitInfo(fighter) {
+    if (fighter.id === "spidey") {
+      const text = fighter.isGliding
+        ? "飛行滑翔中"
+        : fighter.airJumpsLeft > 0
+          ? "二段跳就緒"
+          : "空中躍動中";
+      return { text, color: "#7dd3fc" };
+    }
+    const text = fighter.shieldChargedTimer > 0
+      ? "盾牌蓄能 +20%"
+      : !fighter.hasShield
+        ? "飛盾投擲中"
+        : "強化盾牌 85%";
+    const color = fighter.shieldChargedTimer > 0 ? "#fde047" : fighter.hasShield ? "#93c5fd" : "#94a3b8";
+    return { text, color };
+  }
+
+  const p1HpTxt = `HP ${Math.ceil(p1.hp)}/${p1.maxHp}` + (p1.isRegening ? " +回血" : "");
+  ctx.textAlign = "left";
+  ctx.fillStyle = p1.isRegening ? "#4ade80" : "#fef08a";
+  ctx.strokeText(p1HpTxt, p1BarX, barY + barH + 6);
+  ctx.fillText(p1HpTxt, p1BarX, barY + barH + 6);
+
+  const p1Trait = getTraitInfo(p1);
+  ctx.fillStyle = p1Trait.color;
+  ctx.strokeText(p1Trait.text, p1BarX + 122, barY + barH + 6);
+  ctx.fillText(p1Trait.text, p1BarX + 122, barY + barH + 6);
+
+  const p2HpTxt = (p2.isRegening ? "+回血 " : "") + `HP ${Math.ceil(p2.hp)}/${p2.maxHp}`;
+  ctx.textAlign = "right";
+  ctx.fillStyle = p2.isRegening ? "#4ade80" : "#fef08a";
+  ctx.strokeText(p2HpTxt, p2BarX + barW, barY + barH + 6);
+  ctx.fillText(p2HpTxt, p2BarX + barW, barY + barH + 6);
+
+  const p2Trait = getTraitInfo(p2);
+  ctx.fillStyle = p2Trait.color;
+  ctx.strokeText(p2Trait.text, p2BarX + barW - 122, barY + barH + 6);
+  ctx.fillText(p2Trait.text, p2BarX + barW - 122, barY + barH + 6);
+
+  // Round Victory V badges
+  for (let i = 0; i < 2; i++) {
+    ctx.fillStyle = i < gameState.p1Wins ? "#facc15" : "rgba(255,255,255,0.22)";
+    ctx.beginPath();
+    ctx.arc(p1BarX + barW - 12 - i * 22, barY + barH + 13, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = i < gameState.p2Wins ? "#facc15" : "rgba(255,255,255,0.22)";
+    ctx.beginPath();
+    ctx.arc(p2BarX + 12 + i * 22, barY + barH + 13, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // ==========================================================================
+  // Clean Bottom Skill Cooldown & Super Meter Strip (y = 522..580)
+  // ==========================================================================
+  const stripY = 522;
+  ctx.fillStyle = "rgba(9, 13, 28, 0.92)";
+  ctx.fillRect(0, stripY, W, H - stripY);
+  ctx.fillStyle = "#fbbf24";
+  ctx.fillRect(0, stripY, W, 2);
+
+  function drawSkillPill(x, y, w, h, fighter, moveKey, keyLabel, accent) {
+    const move = MOVE_DATA[fighter.id][moveKey];
+    const cd = fighter.cooldowns[moveKey];
+    const maxCd = move.cooldown;
+    const shieldOut = move.projectile === "shield" && !fighter.hasShield;
+    const ready = cd <= 0 && !shieldOut;
+
+    ctx.fillStyle = ready ? "rgba(30, 41, 59, 0.95)" : "rgba(15, 23, 42, 0.95)";
+    ctx.fillRect(x, y, w, h);
+
+    const barHInner = 9;
+    const barYInner = y + h - barHInner - 4;
+    const barWInner = w - 10;
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(x + 5, barYInner, barWInner, barHInner);
+
+    if (ready) {
+      ctx.fillStyle = accent;
+      ctx.fillRect(x + 5, barYInner, barWInner, barHInner);
+    } else if (shieldOut) {
+      ctx.fillStyle = "#64748b";
+      ctx.fillRect(x + 5, barYInner, barWInner * 0.35, barHInner);
+    } else {
+      const pct = Math.max(0, Math.min(1, 1 - cd / maxCd));
+      ctx.fillStyle = "#f59e0b";
+      ctx.fillRect(x + 5, barYInner, barWInner * pct, barHInner);
+    }
+
+    ctx.strokeStyle = ready ? accent : "#475569";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x, y, w, h);
+
+    ctx.font = "800 12px Consolas, 'Microsoft JhengHei', sans-serif";
+    ctx.textBaseline = "top";
+    ctx.textAlign = "left";
+    ctx.fillStyle = ready ? "#f8fafc" : "#94a3b8";
+    ctx.fillText(`[${keyLabel}]${move.shortName}`, x + 5, y + 4);
+
+    if (!ready) {
+      ctx.font = "800 11px Consolas, monospace";
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#fde047";
+      ctx.fillText(shieldOut ? "飛出" : `${cd.toFixed(1)}s`, x + w - 4, y + 5);
+    }
+  }
+
+  function drawSuperPill(x, y, w, h, fighter, keyLabel, accent) {
+    const move = MOVE_DATA[fighter.id].super;
+    const pct = Math.min(1, fighter.meter / fighter.maxMeter);
+    const cd = fighter.cooldowns.super;
+    const ready = fighter.meter >= fighter.maxMeter && cd <= 0;
+
+    ctx.fillStyle = ready ? "rgba(66, 32, 6, 0.9)" : "rgba(15, 23, 42, 0.95)";
+    ctx.fillRect(x, y, w, h);
+
+    const barHInner = 10;
+    const barYInner = y + h - barHInner - 4;
+    const barWInner = w - 12;
+    ctx.fillStyle = "#090d16";
+    ctx.fillRect(x + 6, barYInner, barWInner, barHInner);
+    ctx.fillStyle = ready ? "#facc15" : accent;
+    ctx.fillRect(x + 6, barYInner, barWInner * pct, barHInner);
+
+    ctx.strokeStyle = ready ? "#fde047" : "#475569";
+    ctx.lineWidth = ready ? 2 : 1.5;
+    ctx.strokeRect(x, y, w, h);
+
+    ctx.font = "800 12px Consolas, 'Microsoft JhengHei', sans-serif";
+    ctx.textBaseline = "top";
+    ctx.textAlign = "left";
+    ctx.fillStyle = ready ? "#fef08a" : "#e2e8f0";
+    ctx.fillText(`[${keyLabel}] ${move.name}`, x + 6, y + 4);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = ready ? "#fde047" : "#94a3b8";
+    ctx.fillText(ready ? "READY!" : `${Math.floor(fighter.meter)}%`, x + w - 6, y + 4);
+  }
+
+  const py = stripY + 9;
+  const pillH = 40;
+  const skillW = 82;
+  const gap = 6;
+  const superW = 192;
+
+  // 1P Cooldown Strip (Left)
+  drawSkillPill(14, py, skillW, pillH, p1, "light", "F", "#f87171");
+  drawSkillPill(14 + (skillW + gap), py, skillW, pillH, p1, "heavy", "G", "#fb923c");
+  drawSkillPill(14 + (skillW + gap) * 2, py, skillW, pillH, p1, "special", "H", "#38bdf8");
+  drawSuperPill(14 + (skillW + gap) * 3, py, superW, pillH, p1, "R", "#ef4444");
+
+  // 2P Cooldown Strip (Right)
+  const p2Start = W - 14 - (skillW * 3 + gap * 3 + superW);
+  drawSuperPill(p2Start, py, superW, pillH, p2, "U", "#3b82f6");
+  const p2SkillsX = p2Start + superW + gap;
+  drawSkillPill(p2SkillsX, py, skillW, pillH, p2, "light", "J", "#60a5fa");
+  drawSkillPill(p2SkillsX + (skillW + gap), py, skillW, pillH, p2, "heavy", "K", "#38bdf8");
+  drawSkillPill(p2SkillsX + (skillW + gap) * 2, py, skillW, pillH, p2, "special", "L", "#f87171");
+
+  ctx.restore();
+}
+
+function drawTitleOverlay(timeSec) {
+  ctx.save();
+  ctx.fillStyle = "rgba(5, 8, 18, 0.72)";
+  ctx.fillRect(0, 0, W, H);
+
+  // Showcase Nano Banana 3 generated Battle Key Visual
+  const kv = assets.keyVisual;
+  if (kv && kv.complete) {
+    const kw = 520;
+    const kh = 390;
+    const kx = (W - kw) / 2;
+    const ky = 48;
+    ctx.fillStyle = "#000";
+    ctx.fillRect(kx - 6, ky - 6, kw + 12, kh + 12);
+    ctx.drawImage(kv, kx, ky, kw, kh);
+    ctx.strokeStyle = "#facc15";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(kx - 4, ky - 4, kw + 8, kh + 8);
+  }
+
+  ctx.textAlign = "center";
+  ctx.font = "900 32px 'Microsoft JhengHei', Impact, sans-serif";
+  ctx.strokeStyle = "#000";
+  ctx.lineWidth = 6;
+  const titleTxt = "蜘蛛人 VS 美國隊長：雙人街頭對打";
+  ctx.strokeText(titleTxt, W / 2, 480);
+  ctx.fillStyle = "#fef08a";
+  ctx.fillText(titleTxt, W / 2, 480);
+
+  if (Math.floor(timeSec * 2.5) % 2 === 0) {
+    ctx.font = "900 20px 'Microsoft JhengHei', Consolas, sans-serif";
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText("按 SPACE / ENTER 或點擊畫面開始對打！", W / 2, 524);
+  }
+  ctx.restore();
+}
+
+function drawBanners() {
+  if (!gameState.bannerText && !gameState.winnerText) return;
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  if (gameState.bannerText) {
+    ctx.font = "900 62px Impact, 'Microsoft JhengHei', sans-serif";
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = "#000000";
+    ctx.strokeText(gameState.bannerText, W / 2, H / 2 - 42);
+    ctx.fillStyle = gameState.bannerText === "K.O.!" ? "#ef4444" : "#facc15";
+    ctx.fillText(gameState.bannerText, W / 2, H / 2 - 42);
+  }
+
+  if (gameState.winnerText && (gameState.phase === "round_over" || gameState.phase === "match_over")) {
+    ctx.font = "900 28px 'Microsoft JhengHei', sans-serif";
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = "#000000";
+    ctx.strokeText(gameState.winnerText, W / 2, H / 2 + 24);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(gameState.winnerText, W / 2, H / 2 + 24);
+  }
+
+  if (gameState.phase === "match_over") {
+    ctx.font = "800 18px 'Microsoft JhengHei', sans-serif";
+    ctx.fillStyle = "#fde047";
+    ctx.fillText("按 SPACE / ENTER 或點擊「重新開始」再戰一局", W / 2, H / 2 + 72);
+  }
+  ctx.restore();
+}
+
+function render(nowMs) {
+  const timeSec = nowMs / 1000;
+  ctx.save();
+
+  if (gameState.shake > 0) {
+    const sx = (Math.random() - 0.5) * gameState.shake;
+    const sy = (Math.random() - 0.5) * gameState.shake;
+    ctx.translate(sx, sy);
+  }
+
+  // Stage background
+  if (assets.stageBg && assets.stageBg.complete) {
+    ctx.drawImage(assets.stageBg, 0, 0, W, H);
+  } else {
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // Draw fighters (draw KO'd fighter behind active winner)
+  if (!gameState.p1.alive && gameState.p2.alive) {
+    drawFighter(gameState.p1, timeSec);
+    drawFighter(gameState.p2, timeSec);
+  } else {
+    drawFighter(gameState.p2, timeSec);
+    drawFighter(gameState.p1, timeSec);
+  }
+
+  drawProjectiles();
+
+  // Hit particles
+  for (const pt of gameState.particles) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+    ctx.fillStyle = pt.color;
+    ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+    ctx.restore();
+  }
+
+  // Floating combat callouts
+  for (const c of gameState.callouts) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, c.life / c.maxLife);
+    ctx.font = `900 ${Math.round(20 * c.scale)}px Impact, 'Microsoft JhengHei', sans-serif`;
+    ctx.textAlign = "center";
+    ctx.strokeStyle = "#000";
+    ctx.lineWidth = 4;
+    ctx.strokeText(c.text, c.x, c.y);
+    ctx.fillStyle = c.color;
+    ctx.fillText(c.text, c.x, c.y);
+    ctx.restore();
+  }
+
+  drawArcadeHUD();
+
+  // Screen flash (Super / KO)
+  if (gameState.flashAlpha > 0) {
+    ctx.fillStyle = gameState.flashColor;
+    ctx.globalAlpha = gameState.flashAlpha;
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = 1;
+  }
+
+  if (gameState.phase === "title") {
+    drawTitleOverlay(timeSec);
+  } else {
+    drawBanners();
+  }
+
+  ctx.restore();
+}
+
+// ============================================================================
+// Main Loop
+// ============================================================================
+let lastTs = performance.now();
+function loop(ts) {
+  const dt = Math.min(0.05, (ts - lastTs) / 1000);
+  lastTs = ts;
+  update(dt);
+  render(ts);
+  requestAnimationFrame(loop);
+}
+
+loadAssets(() => {
+  if (window.innerWidth <= 700) {
+    const det = document.querySelector(".movelist-details");
+    if (det) det.removeAttribute("open");
+  }
+  updateTouchSkillLabels();
+  if (new URLSearchParams(window.location.search).get("autostart") === "1") {
+    showPregameScreen("none");
+    startNewMatch();
+    gameState.phase = "fighting";
+    gameState.bannerText = "";
+    syncPauseUI();
+  } else {
+    showPregameScreen("mode");
+    syncPauseUI();
+  }
+  requestAnimationFrame(loop);
+});
