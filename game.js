@@ -395,9 +395,13 @@ function leaveOnlineRoom(silent = false) {
   }
 }
 
-function wireConnection(conn) {
+function wireConnection(conn, beforeOpen = null) {
   net.conn = conn;
-  conn.on("open", () => {
+  let didOpen = false;
+  const handleOpen = () => {
+    if (didOpen || net.conn !== conn) return;
+    if (beforeOpen && beforeOpen() === false) return;
+    didOpen = true;
     if (net.connectTimeout) {
       clearTimeout(net.connectTimeout);
       net.connectTimeout = null;
@@ -408,10 +412,19 @@ function wireConnection(conn) {
     sendNet({ type: "select", hero: net.myHero, ready: net.myReady });
     updateLobbyUI();
     updateTouchSkillLabels();
-  });
+  };
+
+  if (conn.open) {
+    handleOpen();
+  } else {
+    conn.on("open", handleOpen);
+  }
 
   conn.on("data", (msg) => {
-    if (!msg || typeof msg !== "object") return;
+    if (net.conn !== conn || !msg || typeof msg !== "object") return;
+    if (!net.peerJoined && net.active) {
+      net.peerJoined = true;
+    }
     if (msg.type === "select") {
       net.peerHero = msg.hero === "cap" ? "cap" : "spidey";
       net.peerReady = !!msg.ready;
@@ -451,6 +464,7 @@ function wireConnection(conn) {
   });
 
   conn.on("close", () => {
+    if (net.conn !== conn) return;
     setPaused(false, true);
     net.peerJoined = false;
     net.peerReady = false;
@@ -537,16 +551,16 @@ function enterOnlineRoom(code) {
           switchedToHost = true;
           startAsHost();
         }
-      }, 2800);
+      }, 4500);
 
-      conn.on("open", () => {
-        if (switchedToHost) return;
+      wireConnection(conn, () => {
+        if (switchedToHost || net.peer !== guestPeer) return false;
         net.active = true;
         net.role = "guest";
         net.myHero = "cap";
         net.peerHero = "spidey";
         aiEnabled = false;
-        wireConnection(conn);
+        return true;
       });
     });
 
