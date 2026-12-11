@@ -280,27 +280,6 @@ input, textarea {
   display: flex;
 }
 
-@media (pointer: coarse), (max-width: 1024px) {
-  .stage-frame,
-  .touch-controls,
-  .touch-cluster,
-  .dpad-row,
-  .skill-grid {
-    touch-action: none;
-    user-select: none;
-    -webkit-user-select: none;
-    -webkit-touch-callout: none;
-  }
-
-  #game-canvas {
-    max-height: 52dvh;
-  }
-
-  .touch-controls:not(.force-hidden) {
-    display: flex;
-  }
-}
-
 .touch-cluster {
   display: flex;
   flex-direction: column;
@@ -325,13 +304,13 @@ input, textarea {
   align-items: center;
   justify-content: center;
   min-width: 58px;
-  min-height: 50px;
+  min-height: 54px;
   padding: 6px 10px;
   border-radius: 12px;
   border: 2px solid #64748b;
   background: linear-gradient(180deg, #27365e, #18223d);
   color: #f8fafc;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 900;
   cursor: pointer;
   touch-action: none;
@@ -342,10 +321,10 @@ input, textarea {
 }
 
 .tbtn span {
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 700;
   color: #cbd5e1;
-  margin-top: 1px;
+  margin-top: 2px;
 }
 
 .tbtn.active,
@@ -362,11 +341,84 @@ input, textarea {
 
 .tbtn-block {
   width: 100%;
-  min-height: 44px;
+  min-height: 48px;
   flex-direction: row;
   gap: 6px;
   border-color: #93c5fd;
   background: linear-gradient(180deg, #1d4ed8, #1e3a8a);
+}
+
+@media (pointer: coarse), (max-width: 1024px) {
+  .arcade-shell,
+  .arcade-header,
+  .btn-arcade,
+  .stage-frame,
+  .touch-controls,
+  .touch-cluster,
+  .dpad-row,
+  .skill-grid,
+  .tbtn {
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  .modal-card,
+  .movelist-details[open] {
+    touch-action: pan-y;
+  }
+
+  #game-canvas {
+    max-height: 48dvh;
+  }
+
+  .touch-controls:not(.force-hidden) {
+    display: flex;
+  }
+
+  .touch-controls {
+    gap: 12px;
+    padding: 10px;
+  }
+
+  .touch-cluster {
+    flex: 1 1 0;
+    min-width: 0;
+    gap: 8px;
+  }
+
+  .dpad-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .dpad-row:last-child {
+    grid-template-columns: 1fr;
+  }
+
+  .skill-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+
+  .tbtn {
+    min-width: 0;
+    min-height: 64px;
+    font-size: 16px;
+    padding: 8px 6px;
+  }
+
+  .tbtn span {
+    font-size: 11px;
+  }
+
+  .tbtn-block {
+    min-height: 54px;
+    font-size: 15px;
+  }
 }
 
 .tbtn-light {
@@ -969,7 +1021,7 @@ kbd {
    ============================================================================ */
 @media (max-width: 640px) {
   body {
-    padding: 6px;
+    padding: 5px;
   }
 
   .arcade-header {
@@ -981,38 +1033,43 @@ kbd {
   }
 
   .btn-arcade {
-    padding: 5px 8px;
-    font-size: 11px;
+    padding: 7px 9px;
+    font-size: 12px;
   }
 
   .touch-controls {
-    padding: 8px 6px;
+    padding: 8px;
+    gap: 8px;
+  }
+
+  .touch-cluster {
     gap: 6px;
   }
 
   .dpad-row {
-    gap: 4px;
+    gap: 6px;
   }
 
   .tbtn {
-    min-width: 42px;
-    min-height: 42px;
-    font-size: 11px;
-    padding: 4px 5px;
-    border-radius: 10px;
+    min-width: 0;
+    min-height: 58px;
+    font-size: 14px;
+    padding: 6px 4px;
+    border-radius: 12px;
   }
 
   .tbtn span {
-    font-size: 9px;
+    font-size: 10px;
   }
 
   .tbtn-block {
-    min-height: 38px;
+    min-height: 50px;
+    font-size: 14px;
   }
 
   .skill-grid {
-    grid-template-columns: repeat(2, minmax(58px, 76px));
-    gap: 5px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
   }
 
   .movelist-grid {

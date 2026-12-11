@@ -786,12 +786,27 @@ if (touchControlsEl) {
   touchControlsEl.addEventListener("contextmenu", (e) => e.preventDefault());
 }
 
-// Global iOS/Android pinch-zoom & arena drag-scroll guards
+// Global iOS/Android pinch-zoom, double-tap zoom & edge-drag scroll guards
 ["gesturestart", "gesturechange", "gestureend"].forEach((evName) => {
   document.addEventListener(evName, (e) => e.preventDefault(), { passive: false });
 });
-document.addEventListener("touchmove", (e) => {
+document.addEventListener("touchstart", (e) => {
   if (e.touches.length > 1) e.preventDefault();
+}, { passive: false });
+document.addEventListener("touchmove", (e) => {
+  if (e.touches.length > 1 || (e.target && !e.target.closest(".modal-card, .movelist-details[open], input, textarea"))) {
+    e.preventDefault();
+  }
+}, { passive: false });
+let lastEdgeTouchEnd = 0;
+document.addEventListener("touchend", (e) => {
+  if (e.target && !e.target.closest("button, a, summary, input, textarea")) {
+    const now = Date.now();
+    if (now - lastEdgeTouchEnd <= 380) {
+      e.preventDefault();
+    }
+    lastEdgeTouchEnd = now;
+  }
 }, { passive: false });
 
 const stageFrameEl = document.querySelector(".stage-frame");
