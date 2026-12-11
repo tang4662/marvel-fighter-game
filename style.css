@@ -7,6 +7,9 @@
 
 html, body {
   overflow-x: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
@@ -19,6 +22,13 @@ body {
   justify-content: center;
   align-items: flex-start;
   padding: clamp(6px, 1.4vw, 16px);
+  -webkit-touch-callout: none;
+}
+
+input, textarea {
+  user-select: text;
+  -webkit-user-select: text;
+  touch-action: manipulation;
 }
 
 .arcade-shell {
@@ -27,7 +37,7 @@ body {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: clamp(8px, 1.2vw, 14px);
+  gap: clamp(6px, 1.1vw, 14px);
 }
 
 .arcade-header {
@@ -42,6 +52,9 @@ body {
   padding: clamp(8px, 1.2vw, 12px) clamp(10px, 1.8vw, 18px);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
   max-width: 100%;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
 }
 
 .title-group .badge {
@@ -267,7 +280,22 @@ body {
   display: flex;
 }
 
-@media (pointer: coarse), (max-width: 900px) {
+@media (pointer: coarse), (max-width: 1024px) {
+  .stage-frame,
+  .touch-controls,
+  .touch-cluster,
+  .dpad-row,
+  .skill-grid {
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  #game-canvas {
+    max-height: 52dvh;
+  }
+
   .touch-controls:not(.force-hidden) {
     display: flex;
   }

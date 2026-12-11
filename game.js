@@ -312,6 +312,7 @@ const net = {
   remoteHeld: { left: false, right: false, jumpHeld: false, block: false },
   remoteLatch: { jump: false, light: false, heavy: false, special: false, superMove: false },
   guestLatch: { jump: false, light: false, heavy: false, special: false, superMove: false },
+  lastSentHeld: { left: false, right: false, jumpHeld: false, block: false },
   connectTimeout: null,
 };
 
@@ -376,8 +377,17 @@ function updateLobbyUI() {
   if (typeof updateMovelistUI === "function") updateMovelistUI();
 }
 
-function sendNet(obj) {
+function getNetBufferedAmount() {
+  try {
+    return net.conn && net.conn.dataChannel ? net.conn.dataChannel.bufferedAmount || 0 : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function sendNet(obj, isRealtime = false) {
   if (net.conn && net.conn.open) {
+    if (isRealtime && getNetBufferedAmount() > 24576) return;
     try { net.conn.send(obj); } catch {}
   }
 }
@@ -622,6 +632,7 @@ function buildSnapshot() {
     type: "snap",
     phase: gameState.phase,
     paused: !!gameState.paused,
+    hitstop: Math.round(gameState.hitstop * 1000) / 1000,
     round: gameState.round,
     timer: Math.round(gameState.timer * 10) / 10,
     p1Wins: gameState.p1Wins,
@@ -643,11 +654,20 @@ function buildSnapshot() {
 
 function applySnapshotFromHost(snap) {
   const applyF = (target, src) => {
-    if (!target || target.id !== src.id) {
+    const fresh = !target || target.id !== src.id;
+    if (fresh) {
       target = createFighter(src.id, src.x, src.facing);
     }
-    target.x = src.x;
-    target.y = src.y;
+    const bigJump = fresh || snap.phase !== "fighting" || Math.abs(target.x - src.x) > 95 || Math.abs(target.y - src.y) > 95;
+    if (bigJump) {
+      target.x = src.x;
+      target.y = src.y;
+    } else {
+      target.x += (src.x - target.x) * 0.45;
+      target.y += (src.y - target.y) * 0.45;
+    }
+    target._netTargetX = src.x;
+    target._netTargetY = src.y;
     target.vx = src.vx;
     target.vy = src.vy;
     target.facing = src.facing;
@@ -680,6 +700,7 @@ function applySnapshotFromHost(snap) {
   }
 
   gameState.phase = snap.phase;
+  gameState.hitstop = snap.hitstop || 0;
   gameState.round = snap.round;
   gameState.timer = snap.timer;
   gameState.p1Wins = snap.p1Wins;
@@ -759,7 +780,27 @@ if (touchControlsEl) {
     btn.addEventListener("pointercancel", release);
     btn.addEventListener("lostpointercapture", release);
   });
+
+  // Prevent dragging/scrolling webpage when sliding fingers across virtual buttons
+  touchControlsEl.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
+  touchControlsEl.addEventListener("contextmenu", (e) => e.preventDefault());
 }
+
+// Global iOS/Android pinch-zoom & arena drag-scroll guards
+["gesturestart", "gesturechange", "gestureend"].forEach((evName) => {
+  document.addEventListener(evName, (e) => e.preventDefault(), { passive: false });
+});
+document.addEventListener("touchmove", (e) => {
+  if (e.touches.length > 1) e.preventDefault();
+}, { passive: false });
+
+const stageFrameEl = document.querySelector(".stage-frame");
+if (stageFrameEl) {
+  stageFrameEl.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
+  stageFrameEl.addEventListener("contextmenu", (e) => e.preventDefault());
+}
+canvas.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
 function updateTouchSkillLabels() {
   if (!touchControlsEl) return;
@@ -2246,6 +2287,31 @@ function resolvePushbox() {
   }
 }
 
+function extrapolateGuestFighter(f, dt) {
+  if (!f) return;
+  if (f.trailHp > f.hp) {
+    f.trailHp = Math.max(f.hp, f.trailHp - 42 * dt);
+  }
+  for (let i = f.afterimages.length - 1; i >= 0; i--) {
+    f.afterimages[i].alpha -= 3.2 * dt;
+    if (f.afterimages[i].alpha <= 0) f.afterimages.splice(i, 1);
+  }
+  if (!f.alive) return;
+  if (f.state === "attack" && f.currentMove) {
+    f.moveElapsed += dt;
+  }
+  f.x = Math.max(STAGE_LEFT, Math.min(STAGE_RIGHT, f.x + f.vx * dt));
+  if (f.y < GROUND_Y || f.vy < 0) {
+    f.vy += GRAVITY * dt;
+    f.y = Math.min(GROUND_Y, f.y + f.vy * dt);
+    if (f.y >= GROUND_Y) f.vy = 0;
+  }
+  if (typeof f._netTargetX === "number") {
+    f._netTargetX = Math.max(STAGE_LEFT, Math.min(STAGE_RIGHT, f._netTargetX + f.vx * dt));
+    f.x += (f._netTargetX - f.x) * Math.min(1, 14 * dt);
+  }
+}
+
 function update(dt) {
   if (gameState.paused || (pregameModal && !pregameModal.classList.contains("hidden"))) {
     clearJustPressedInputs();
@@ -2273,7 +2339,7 @@ function update(dt) {
     if (c.life <= 0) gameState.callouts.splice(i, 1);
   }
 
-  // Online Guest: stream local input to Host and let Host snapshots drive state
+  // Online Guest: stream inputs immediately on change + smooth 60fps prediction between Host snapshots
   if (net.active && net.role === "guest") {
     if (gameState.phase === "fighting") {
       const inp = getLocalTouchAndWasdInput(true);
@@ -2283,30 +2349,53 @@ function update(dt) {
       if (inp.special) net.guestLatch.special = true;
       if (inp.superMove) net.guestLatch.superMove = true;
 
+      const heldChanged =
+        inp.left !== net.lastSentHeld.left ||
+        inp.right !== net.lastSentHeld.right ||
+        inp.jumpHeld !== net.lastSentHeld.jumpHeld ||
+        inp.block !== net.lastSentHeld.block;
+      const hasLatch =
+        net.guestLatch.jump || net.guestLatch.light || net.guestLatch.heavy || net.guestLatch.special || net.guestLatch.superMove;
+
       net.snapTick++;
-      if (
-        net.snapTick % 2 === 0 ||
-        net.guestLatch.jump || net.guestLatch.light || net.guestLatch.heavy || net.guestLatch.special || net.guestLatch.superMove
-      ) {
-        sendNet({
-          type: "input",
-          state: {
-            left: inp.left,
-            right: inp.right,
-            jumpHeld: inp.jumpHeld,
-            block: inp.block,
-            jump: net.guestLatch.jump,
-            light: net.guestLatch.light,
-            heavy: net.guestLatch.heavy,
-            special: net.guestLatch.special,
-            superMove: net.guestLatch.superMove,
+      if (heldChanged || hasLatch || net.snapTick % 3 === 0) {
+        net.lastSentHeld.left = inp.left;
+        net.lastSentHeld.right = inp.right;
+        net.lastSentHeld.jumpHeld = inp.jumpHeld;
+        net.lastSentHeld.block = inp.block;
+        sendNet(
+          {
+            type: "input",
+            state: {
+              left: inp.left,
+              right: inp.right,
+              jumpHeld: inp.jumpHeld,
+              block: inp.block,
+              jump: net.guestLatch.jump,
+              light: net.guestLatch.light,
+              heavy: net.guestLatch.heavy,
+              special: net.guestLatch.special,
+              superMove: net.guestLatch.superMove,
+            },
           },
-        });
+          !hasLatch
+        );
         net.guestLatch.jump = false;
         net.guestLatch.light = false;
         net.guestLatch.heavy = false;
         net.guestLatch.special = false;
         net.guestLatch.superMove = false;
+      }
+
+      if (gameState.hitstop > 0) {
+        gameState.hitstop = Math.max(0, gameState.hitstop - dt);
+      } else {
+        extrapolateGuestFighter(gameState.p1, dt);
+        extrapolateGuestFighter(gameState.p2, dt);
+        for (const p of gameState.projectiles) {
+          p.x += p.vx * dt;
+          p.spin += 14 * dt;
+        }
       }
     }
     clearJustPressedInputs();
@@ -2364,8 +2453,11 @@ function update(dt) {
 
   if (net.active && net.role === "host" && net.conn && net.conn.open) {
     net.snapTick++;
-    if (net.snapTick % 2 === 0 || net.pendingEvents.length > 0) {
-      sendNet(buildSnapshot());
+    const hasEvents = net.pendingEvents.length > 0;
+    const buf = getNetBufferedAmount();
+    // Stream at 60Hz when connection is clear, drop gracefully to 30Hz if buffered
+    if (hasEvents || buf < 8192 || net.snapTick % 2 === 0) {
+      sendNet(buildSnapshot(), !hasEvents);
     }
   }
 
@@ -3005,7 +3097,7 @@ function loop(ts) {
 }
 
 loadAssets(() => {
-  if (window.innerWidth <= 700) {
+  if (window.innerWidth <= 1024 || navigator.maxTouchPoints > 0) {
     const det = document.querySelector(".movelist-details");
     if (det) det.removeAttribute("open");
   }
