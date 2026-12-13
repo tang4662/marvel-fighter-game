@@ -29,6 +29,7 @@ const movelistP2Tag = document.getElementById("movelist-p2-tag");
 const movelistP2Title = document.getElementById("movelist-p2-title");
 const movelistP2List = document.getElementById("movelist-p2-list");
 const movelistTip = document.getElementById("movelist-tip");
+const deviceBadgeEl = document.getElementById("device-badge");
 
 const pregameModal = document.getElementById("pregame-modal");
 const screenLoading = document.getElementById("screen-loading");
@@ -779,28 +780,90 @@ if (touchControlsEl) {
     btn.addEventListener("pointerup", release);
     btn.addEventListener("pointercancel", release);
     btn.addEventListener("lostpointercapture", release);
+    btn.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
   });
 
-  // Prevent dragging/scrolling webpage when sliding fingers across virtual buttons
-  touchControlsEl.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
   touchControlsEl.addEventListener("contextmenu", (e) => e.preventDefault());
 }
 
-// Global iOS/Android pinch-zoom, double-tap zoom & edge-drag scroll guards
+// Device Detection (Phone / Tablet / Desktop) + Adaptive Layout
+function detectDeviceType() {
+  const ua = navigator.userAgent || "";
+  const hasCoarse = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+  const anyFine = !!(window.matchMedia && window.matchMedia("(any-pointer: fine)").matches);
+  const maxTouch = navigator.maxTouchPoints || 0;
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const minDim = Math.min(w, h);
+  const maxDim = Math.max(w, h);
+
+  const isIpad = /iPad/i.test(ua) || (/Macintosh/i.test(ua) && maxTouch > 1);
+  const isAndroidTablet = /Android/i.test(ua) && !/Mobile/i.test(ua);
+  const isPhoneUA = !isIpad && !isAndroidTablet && /iPhone|iPod|Android.*Mobile|Windows Phone|Mobile/i.test(ua);
+
+  if (isIpad || isAndroidTablet) {
+    return "tablet";
+  }
+  if (isPhoneUA || (hasCoarse && !anyFine && minDim < 600)) {
+    return "phone";
+  }
+  if (hasCoarse && !anyFine && minDim >= 600) {
+    return "tablet";
+  }
+  if (hasCoarse && maxTouch > 0) {
+    return minDim < 600 ? "phone" : maxDim <= 1366 ? "tablet" : "desktop";
+  }
+  return "desktop";
+}
+
+function applyDeviceLayout() {
+  const dev = detectDeviceType();
+  const isLandscape = window.innerWidth > window.innerHeight;
+  document.body.dataset.device = dev;
+  document.body.classList.toggle("device-phone", dev === "phone");
+  document.body.classList.toggle("device-tablet", dev === "tablet");
+  document.body.classList.toggle("device-desktop", dev === "desktop");
+  document.body.classList.toggle("is-landscape", isLandscape);
+  if (deviceBadgeEl) {
+    deviceBadgeEl.textContent = dev === "phone"
+      ? "📱 手機觸控版面 · 下滑看說明"
+      : dev === "tablet"
+        ? "📲 平板觸控版面 · 下滑看說明"
+        : "💻 電腦鍵盤版面 · NANO BANANA 3";
+  }
+  return dev;
+}
+
+applyDeviceLayout();
+window.addEventListener("resize", applyDeviceLayout);
+window.addEventListener("orientationchange", () => setTimeout(applyDeviceLayout, 100));
+
+// Global iOS/Android pinch-zoom & double-tap zoom guards (while keeping 1-finger vertical page scroll smooth!)
 ["gesturestart", "gesturechange", "gestureend"].forEach((evName) => {
   document.addEventListener(evName, (e) => e.preventDefault(), { passive: false });
 });
+let touchStartY = 0;
+let touchDidScroll = false;
 document.addEventListener("touchstart", (e) => {
-  if (e.touches.length > 1) e.preventDefault();
+  if (e.touches.length > 1) {
+    e.preventDefault();
+    return;
+  }
+  touchDidScroll = false;
+  touchStartY = e.touches[0] ? e.touches[0].clientY : 0;
 }, { passive: false });
 document.addEventListener("touchmove", (e) => {
-  if (e.touches.length > 1 || (e.target && !e.target.closest(".modal-card, .movelist-details[open], input, textarea"))) {
+  if (e.touches.length > 1) {
     e.preventDefault();
+    return;
+  }
+  if (e.touches[0] && Math.abs(e.touches[0].clientY - touchStartY) > 6) {
+    touchDidScroll = true;
   }
 }, { passive: false });
 let lastEdgeTouchEnd = 0;
 document.addEventListener("touchend", (e) => {
-  if (e.target && !e.target.closest("button, a, summary, input, textarea")) {
+  if (!touchDidScroll && e.target && !e.target.closest("button, a, summary, input, textarea")) {
     const now = Date.now();
     if (now - lastEdgeTouchEnd <= 380) {
       e.preventDefault();
@@ -3112,10 +3175,9 @@ function loop(ts) {
 }
 
 loadAssets(() => {
-  if (window.innerWidth <= 1024 || navigator.maxTouchPoints > 0) {
-    const det = document.querySelector(".movelist-details");
-    if (det) det.removeAttribute("open");
-  }
+  applyDeviceLayout();
+  const det = document.querySelector(".movelist-details");
+  if (det) det.setAttribute("open", "");
   updateTouchSkillLabels();
   if (new URLSearchParams(window.location.search).get("autostart") === "1") {
     showPregameScreen("none");
