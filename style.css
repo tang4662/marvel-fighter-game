@@ -707,7 +707,7 @@ kbd {
 
 .modal-card {
   width: 100%;
-  max-width: 680px;
+  max-width: 780px;
   max-height: 92dvh;
   overflow-y: auto;
   background: linear-gradient(180deg, #161f3d, #0f152b);
@@ -902,7 +902,7 @@ kbd {
   gap: 10px;
   align-items: center;
   text-align: left;
-  padding: 9px;
+  padding: 7px 9px;
   border-radius: 10px;
   border: 2px solid #334155;
   background: rgba(15, 23, 42, 0.92);
@@ -929,8 +929,8 @@ kbd {
 }
 
 .hero-card-sm img {
-  width: 54px;
-  height: 54px;
+  width: 46px;
+  height: 46px;
   border-radius: 8px;
   border: 2px solid #475569;
   image-rendering: pixelated;
@@ -1053,16 +1053,16 @@ kbd {
 
 .hero-select-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
 }
 
 .hero-card {
   display: flex;
-  gap: 12px;
+  gap: 11px;
   align-items: center;
   text-align: left;
-  padding: 12px;
+  padding: 10px;
   border-radius: 12px;
   border: 2px solid #334155;
   background: rgba(15, 23, 42, 0.92);

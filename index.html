@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>漫威街頭格鬥：蜘蛛人 VS 美國隊長</title>
-  <link rel="stylesheet" href="style.css?v=20261213_3" />
+  <title>漫威街頭格鬥：超級英雄決戰</title>
+  <link rel="stylesheet" href="style.css?v=20261213_4" />
 </head>
 <body>
   <div class="arcade-shell">
     <header class="arcade-header">
       <div class="title-group">
         <span id="device-badge" class="badge">NANO BANANA 3 · 智慧裝置偵測</span>
-        <h1>蜘蛛人 VS 美國隊長：港口決戰</h1>
+        <h1>漫威超級英雄：港口決戰</h1>
       </div>
       <div class="header-controls">
         <button id="btn-menu" class="btn-arcade btn-online" title="回到模式與角色選擇">🎮 模式／選角</button>
@@ -130,7 +130,7 @@
           <button id="mode-2p-local" class="mode-card" type="button">
             <span class="mode-icon">👥</span>
             <h3>2P 雙人對打</h3>
-            <p>兩位玩家共用鍵盤同機對決，1P 與 2P 皆可各自選擇蜘蛛人或美國隊長。</p>
+            <p>兩位玩家共用鍵盤同機對決，1P 與 2P 皆可各自選擇蜘蛛人、美國隊長、浩克或鋼鐵人。</p>
           </button>
           <button id="mode-online" class="mode-card mode-card-online" type="button">
             <span class="mode-icon">🌐</span>
@@ -168,6 +168,22 @@
                   <p>85% 盾防 · 蓄能 +20%</p>
                 </div>
               </button>
+              <button class="hero-card-sm" data-slot="p1" data-hero="hulk" type="button">
+                <img src="assets/portrait_hulk.png" alt="浩克" />
+                <div>
+                  <h4>浩克</h4>
+                  <span class="hero-type">狂暴重裝型</span>
+                  <p>205 高血量 · 伽瑪狂怒 +16%</p>
+                </div>
+              </button>
+              <button class="hero-card-sm" data-slot="p1" data-hero="ironman" type="button">
+                <img src="assets/portrait_ironman.png" alt="鋼鐵人" />
+                <div>
+                  <h4>鋼鐵人</h4>
+                  <span class="hero-type">浮空砲擊型</span>
+                  <p>推進懸浮 · 反應爐超載 +18%</p>
+                </div>
+              </button>
             </div>
           </div>
 
@@ -189,6 +205,22 @@
                   <h4>美國隊長</h4>
                   <span class="hero-type">盾牌防禦型</span>
                   <p>85% 盾防 · 蓄能 +20%</p>
+                </div>
+              </button>
+              <button class="hero-card-sm" data-slot="p2" data-hero="hulk" type="button">
+                <img src="assets/portrait_hulk.png" alt="浩克" />
+                <div>
+                  <h4>浩克</h4>
+                  <span class="hero-type">狂暴重裝型</span>
+                  <p>205 高血量 · 伽瑪狂怒 +16%</p>
+                </div>
+              </button>
+              <button class="hero-card-sm" data-slot="p2" data-hero="ironman" type="button">
+                <img src="assets/portrait_ironman.png" alt="鋼鐵人" />
+                <div>
+                  <h4>鋼鐵人</h4>
+                  <span class="hero-type">浮空砲擊型</span>
+                  <p>推進懸浮 · 反應爐超載 +18%</p>
                 </div>
               </button>
             </div>
@@ -254,6 +286,26 @@
               <div class="pick-tags" id="tags-cap"></div>
             </div>
           </button>
+
+          <button id="pick-hulk" class="hero-card" type="button">
+            <img src="assets/portrait_hulk.png" alt="浩克" />
+            <div class="hero-info">
+              <h3>浩克 HULK</h3>
+              <p class="hero-type">狂暴重裝型</p>
+              <p class="hero-perk">205 高血量重擊 · 擋招／低血觸發伽瑪狂怒 +16% · 雷霆衝擊波</p>
+              <div class="pick-tags" id="tags-hulk"></div>
+            </div>
+          </button>
+
+          <button id="pick-ironman" class="hero-card" type="button">
+            <img src="assets/portrait_ironman.png" alt="鋼鐵人" />
+            <div class="hero-info">
+              <h3>鋼鐵人 IRON MAN</h3>
+              <p class="hero-type">浮空砲擊型</p>
+              <p class="hero-perk">噴射二段跳與懸浮 · 反應爐防禦超載 +18% · 掌心衝擊砲／集束砲</p>
+              <div class="pick-tags" id="tags-ironman"></div>
+            </div>
+          </button>
         </div>
 
         <div class="ready-bar">
@@ -270,6 +322,6 @@
   </div>
 
   <script src="libs/peerjs.min.js"></script>
-  <script src="game.js?v=20261213_3"></script>
+  <script src="game.js?v=20261213_4"></script>
 </body>
 </html>

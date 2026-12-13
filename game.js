@@ -59,18 +59,116 @@ const roomStatusEl = document.getElementById("room-status");
 const activeRoomCodeEl = document.getElementById("active-room-code");
 const myRoleBadgeEl = document.getElementById("my-role-badge");
 const peerConnBadgeEl = document.getElementById("peer-conn-badge");
-const pickSpideyBtn = document.getElementById("pick-spidey");
-const pickCapBtn = document.getElementById("pick-cap");
-const tagsSpideyEl = document.getElementById("tags-spidey");
-const tagsCapEl = document.getElementById("tags-cap");
+const HERO_ORDER = ["spidey", "cap", "hulk", "ironman"];
+const HERO_META = {
+  spidey: {
+    id: "spidey",
+    name: "SPIDER-MAN",
+    zhName: "蜘蛛人",
+    archetype: "機動飛行型",
+    accent: "#f87171",
+    softAccent: "#fca5a5",
+    flashColor: "#ef4444",
+    mirrorFilter: "hue-rotate(-26deg) saturate(1.18)",
+    maxHp: 180,
+    speed: 345,
+    jumpForce: -880,
+    maxAirJumps: 1,
+    canHover: true,
+    blockReduction: 0.79,
+    displayH: 192,
+    winVoice: "announcer_spidey_win",
+    portraitKey: "portrait_spidey",
+    idleKey: "spidey_idle",
+    hitKey: "spidey_hit",
+    maxKoAngle: 0.65,
+  },
+  cap: {
+    id: "cap",
+    name: "CAPTAIN AMERICA",
+    zhName: "美國隊長",
+    archetype: "盾牌防禦型",
+    accent: "#60a5fa",
+    softAccent: "#93c5fd",
+    flashColor: "#3b82f6",
+    mirrorFilter: "hue-rotate(28deg) saturate(1.1)",
+    maxHp: 180,
+    speed: 282,
+    jumpForce: -830,
+    maxAirJumps: 0,
+    canHover: false,
+    blockReduction: 0.85,
+    displayH: 192,
+    winVoice: "announcer_cap_win",
+    portraitKey: "portrait_cap",
+    idleKey: "cap_idle",
+    hitKey: "cap_hit",
+    maxKoAngle: 1.05,
+  },
+  hulk: {
+    id: "hulk",
+    name: "HULK",
+    zhName: "浩克",
+    archetype: "狂暴重裝型",
+    accent: "#4ade80",
+    softAccent: "#86efac",
+    flashColor: "#22c55e",
+    mirrorFilter: "hue-rotate(48deg) saturate(1.18)",
+    maxHp: 205,
+    speed: 256,
+    jumpForce: -805,
+    maxAirJumps: 0,
+    canHover: false,
+    blockReduction: 0.78,
+    displayH: 212,
+    winVoice: "announcer_hulk_win",
+    portraitKey: "portrait_hulk",
+    idleKey: "hulk_idle",
+    hitKey: "hulk_hit",
+    maxKoAngle: 1.05,
+  },
+  ironman: {
+    id: "ironman",
+    name: "IRON MAN",
+    zhName: "鋼鐵人",
+    archetype: "浮空砲擊型",
+    accent: "#fbbf24",
+    softAccent: "#fde047",
+    flashColor: "#38bdf8",
+    mirrorFilter: "hue-rotate(192deg) saturate(1.18)",
+    maxHp: 182,
+    speed: 320,
+    jumpForce: -855,
+    maxAirJumps: 1,
+    canHover: true,
+    blockReduction: 0.80,
+    displayH: 194,
+    winVoice: "announcer_ironman_win",
+    portraitKey: "portrait_ironman",
+    idleKey: "ironman_idle",
+    hitKey: "ironman_hit",
+    maxKoAngle: 0.90,
+  },
+};
+
+function sanitizeHero(id, fallback = "spidey") {
+  return HERO_META[id] ? id : fallback;
+}
+
+const pickHeroBtns = {};
+const heroTagsEls = {};
+for (const hid of HERO_ORDER) {
+  pickHeroBtns[hid] = document.getElementById(`pick-${hid}`);
+  heroTagsEls[hid] = document.getElementById(`tags-${hid}`);
+}
 const p1ReadyStatusEl = document.getElementById("p1-ready-status");
 const p2ReadyStatusEl = document.getElementById("p2-ready-status");
 const btnLeaveRoom = document.getElementById("btn-leave-room");
 const btnReadyFight = document.getElementById("btn-ready-fight");
 
 let aiEnabled = false;
-let p1Hero = "spidey"; // "spidey" | "cap"
-let p2HeroOverride = "cap"; // "spidey" | "cap" (can match p1Hero for mirror matches!)
+let p1Hero = "spidey";
+let p2HeroOverride = "cap";
 let touchMode = "auto"; // "auto" | "on" | "off"
 let bgmEnabled = true;
 let soundEnabled = true;
@@ -104,6 +202,8 @@ const ASSET_PATHS = {
   keyVisual: "assets/battle_key_visual.png",
   portrait_spidey: "assets/portrait_spidey.png",
   portrait_cap: "assets/portrait_cap.png",
+  portrait_hulk: "assets/portrait_hulk.png",
+  portrait_ironman: "assets/portrait_ironman.png",
   spidey_idle: "assets/spidey_idle.png",
   spidey_punch: "assets/spidey_punch.png",
   spidey_kick: "assets/spidey_kick.png",
@@ -116,6 +216,14 @@ const ASSET_PATHS = {
   cap_throw: "assets/cap_throw.png",
   cap_hit: "assets/cap_hit.png",
   cap_shield_spin: "assets/cap_shield_spin.png",
+  hulk_idle: "assets/hulk_idle.png",
+  hulk_punch: "assets/hulk_punch.png",
+  hulk_smash: "assets/hulk_smash.png",
+  hulk_hit: "assets/hulk_hit.png",
+  ironman_idle: "assets/ironman_idle.png",
+  ironman_punch: "assets/ironman_punch.png",
+  ironman_blast: "assets/ironman_blast.png",
+  ironman_hit: "assets/ironman_hit.png",
 };
 
 const VOICE_PATHS = {
@@ -126,12 +234,20 @@ const VOICE_PATHS = {
   announcer_timeover: "assets/audio/announcer_timeover.wav",
   announcer_spidey_win: "assets/audio/announcer_spidey_win.wav",
   announcer_cap_win: "assets/audio/announcer_cap_win.wav",
+  announcer_hulk_win: "assets/audio/announcer_hulk_win.wav",
+  announcer_ironman_win: "assets/audio/announcer_ironman_win.wav",
   spidey_web: "assets/audio/spidey_web.wav",
   spidey_kick: "assets/audio/spidey_kick.wav",
   spidey_super: "assets/audio/spidey_super.wav",
   cap_bash: "assets/audio/cap_bash.wav",
   cap_throw: "assets/audio/cap_throw.wav",
   cap_super: "assets/audio/cap_super.wav",
+  hulk_smash: "assets/audio/hulk_smash.wav",
+  hulk_clap: "assets/audio/hulk_clap.wav",
+  hulk_super: "assets/audio/hulk_super.wav",
+  ironman_heavy: "assets/audio/ironman_heavy.wav",
+  ironman_repulsor: "assets/audio/ironman_repulsor.wav",
+  ironman_super: "assets/audio/ironman_super.wav",
 };
 
 const assets = {};
@@ -193,7 +309,7 @@ function loadAssets(onReady) {
   }
 }
 
-const lastVoiceAt = { announcer: 0, p1: 0, p2: 0, spidey: 0, cap: 0 };
+const lastVoiceAt = { announcer: 0, p1: 0, p2: 0, spidey: 0, cap: 0, hulk: 0, ironman: 0 };
 
 function startBgm() {
   if (!bgmEnabled) return;
@@ -274,6 +390,23 @@ const sfx = {
     playTone({ freq: 520, endFreq: 880, duration: 0.15, type: "triangle", gain: 0.14 });
     if (!fromNet) queueNetEvent({ k: "sfx", v: "shieldThrow" });
   },
+  hulkSmash: (fromNet = false) => {
+    playTone({ freq: 145, endFreq: 34, duration: 0.24, type: "sawtooth", gain: 0.22 });
+    if (!fromNet) queueNetEvent({ k: "sfx", v: "hulkSmash" });
+  },
+  thunderclap: (fromNet = false) => {
+    playTone({ freq: 210, endFreq: 48, duration: 0.22, type: "square", gain: 0.2 });
+    if (!fromNet) queueNetEvent({ k: "sfx", v: "thunderclap" });
+  },
+  repulsor: (fromNet = false) => {
+    playTone({ freq: 920, endFreq: 310, duration: 0.14, type: "sawtooth", gain: 0.14 });
+    if (!fromNet) queueNetEvent({ k: "sfx", v: "repulsor" });
+  },
+  unibeam: (fromNet = false) => {
+    playTone({ freq: 420, endFreq: 1380, duration: 0.34, type: "sawtooth", gain: 0.18 });
+    setTimeout(() => playTone({ freq: 860, endFreq: 260, duration: 0.25, type: "triangle", gain: 0.15 }), 90);
+    if (!fromNet) queueNetEvent({ k: "sfx", v: "unibeam" });
+  },
   jump: (fromNet = false) => {
     playTone({ freq: 220, endFreq: 480, duration: 0.1, type: "square", gain: 0.08 });
     if (!fromNet) queueNetEvent({ k: "sfx", v: "jump" });
@@ -349,22 +482,19 @@ function updateLobbyUI() {
   const p1Rdy = net.role === "host" ? net.myReady : net.peerReady;
   const p2Rdy = net.role === "host" ? net.peerReady : net.myReady;
 
-  pickSpideyBtn.classList.toggle("selected-mine", net.myHero === "spidey");
-  pickCapBtn.classList.toggle("selected-mine", net.myHero === "cap");
-
-  tagsSpideyEl.innerHTML = "";
-  tagsCapEl.innerHTML = "";
   const mkChip = (txt, cls) => {
     const s = document.createElement("span");
     s.className = `pick-chip ${cls}`;
     s.textContent = txt;
     return s;
   };
-  if (p1Choice === "spidey") tagsSpideyEl.appendChild(mkChip("1P 已選", "p1"));
-  else tagsCapEl.appendChild(mkChip("1P 已選", "p1"));
-  if (net.peerJoined) {
-    if (p2Choice === "spidey") tagsSpideyEl.appendChild(mkChip("2P 已選", "p2"));
-    else tagsCapEl.appendChild(mkChip("2P 已選", "p2"));
+  for (const hid of HERO_ORDER) {
+    if (pickHeroBtns[hid]) pickHeroBtns[hid].classList.toggle("selected-mine", net.myHero === hid);
+    if (heroTagsEls[hid]) {
+      heroTagsEls[hid].innerHTML = "";
+      if (p1Choice === hid) heroTagsEls[hid].appendChild(mkChip("1P 已選", "p1"));
+      if (net.peerJoined && p2Choice === hid) heroTagsEls[hid].appendChild(mkChip("2P 已選", "p2"));
+    }
   }
 
   p1ReadyStatusEl.textContent = `1P：${p1Rdy ? "已準備 ✓" : "選角中"}`;
@@ -446,7 +576,7 @@ function wireConnection(conn, beforeOpen = null) {
       net.peerJoined = true;
     }
     if (msg.type === "select") {
-      net.peerHero = msg.hero === "cap" ? "cap" : "spidey";
+      net.peerHero = sanitizeHero(msg.hero, "spidey");
       net.peerReady = !!msg.ready;
       updateLobbyUI();
       checkBothReadyToStart();
@@ -615,6 +745,8 @@ function buildSnapshot() {
     hasShield: f.hasShield,
     shieldChargedTimer: Math.round(f.shieldChargedTimer * 100) / 100,
     spiderSenseTimer: Math.round((f.spiderSenseTimer || 0) * 100) / 100,
+    rageTimer: Math.round((f.rageTimer || 0) * 100) / 100,
+    arcChargeTimer: Math.round((f.arcChargeTimer || 0) * 100) / 100,
     slowTimer: Math.round(f.slowTimer * 100) / 100,
     isRegening: f.isRegening,
     isGliding: f.isGliding,
@@ -683,6 +815,8 @@ function applySnapshotFromHost(snap) {
     target.hasShield = src.hasShield;
     target.shieldChargedTimer = src.shieldChargedTimer;
     target.spiderSenseTimer = src.spiderSenseTimer || 0;
+    target.rageTimer = src.rageTimer || 0;
+    target.arcChargeTimer = src.arcChargeTimer || 0;
     target.slowTimer = src.slowTimer;
     target.isRegening = src.isRegening;
     target.isGliding = src.isGliding;
@@ -883,12 +1017,18 @@ canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
 function updateTouchSkillLabels() {
   if (!touchControlsEl) return;
-  const heroId = net.active ? net.myHero : p1Hero;
+  const heroId = sanitizeHero(net.active ? net.myHero : p1Hero);
   const m = MOVE_DATA[heroId];
+  const subMap = {
+    spidey: { heavy: "空中可用", special: "遠程減速" },
+    cap: { heavy: "蓄能+20%", special: "迴旋飛盾" },
+    hulk: { heavy: "高傷重擊", special: "雷霆震波" },
+    ironman: { heavy: "空中可用", special: "遠程砲擊" },
+  }[heroId];
   const map = {
     light: [m.light.shortName, "普攻"],
-    heavy: [m.heavy.shortName, heroId === "spidey" ? "空中可用" : "蓄能+20%"],
-    special: [m.special.shortName, heroId === "spidey" ? "遠程減速" : "迴旋飛盾"],
+    heavy: [m.heavy.shortName, subMap.heavy],
+    special: [m.special.shortName, subMap.special],
     superMove: [m.super.shortName, "100%氣力"],
   };
   for (const [act, [title, sub]] of Object.entries(map)) {
@@ -898,45 +1038,75 @@ function updateTouchSkillLabels() {
   updateMovelistUI();
 }
 
-function renderHeroMovelistItems(heroId, keys) {
-  if (!keys) {
-    if (heroId === "spidey") {
-      return [
-        '<li class="mv-passive">⚡ <strong>特性：</strong>二段跳滑翔 · 空中 +15% · 感應防禦反擊</li>',
-        '<li class="mv-passive">🎯 <strong>招式：</strong>連拳 · 飛踢 · 蛛絲減速 · 超必殺</li>',
-      ];
-    }
-    return [
+const MOVELIST_SPECS = {
+  spidey: {
+    passive: [
+      '<li class="mv-passive">⚡ <strong>特性：</strong>二段跳滑翔 · 空中 +15% · 感應防禦反擊</li>',
+      '<li class="mv-passive">🎯 <strong>招式：</strong>連拳 · 飛踢 · 蛛絲減速 · 超必殺</li>',
+    ],
+    jump: "二段跳 / 滑翔",
+    block: "感應防禦(反擊)",
+    light: "蜘蛛連擊拳",
+    heavy: "飛踢(空中+)",
+    special: "蛛絲(減速)",
+    super: "超必殺(滿氣)",
+  },
+  cap: {
+    passive: [
       '<li class="mv-passive">🛡 <strong>特性：</strong>85% 強化盾防 · 擋招蓄能 +20%</li>',
       '<li class="mv-passive">🎯 <strong>招式：</strong>直拳 · 盾擊 · 迴旋飛盾 · 超必殺</li>',
-    ];
-  }
+    ],
+    jump: "高跳 / 跳背",
+    block: "舉盾防禦(蓄能)",
+    light: "美隊直拳",
+    heavy: "盾牌猛擊",
+    special: "迴旋飛盾",
+    super: "超必殺(滿氣)",
+  },
+  hulk: {
+    passive: [
+      '<li class="mv-passive">💥 <strong>特性：</strong>205 高血量 · 擋招／低血觸發伽瑪狂怒</li>',
+      '<li class="mv-passive">🎯 <strong>招式：</strong>重拳 · 浩克猛砸 · 雷霆衝擊波 · 超必殺</li>',
+    ],
+    jump: "高跳 / 跳背",
+    block: "剛體防禦(狂怒)",
+    light: "伽瑪重拳",
+    heavy: "浩克猛砸",
+    special: "雷霆衝擊波",
+    super: "超必殺(滿氣)",
+  },
+  ironman: {
+    passive: [
+      '<li class="mv-passive">🚀 <strong>特性：</strong>噴射二段跳懸浮 · 反應爐防禦超載 +18%</li>',
+      '<li class="mv-passive">🎯 <strong>招式：</strong>直拳 · 噴射衝撞 · 掌心衝擊砲 · 集束砲</li>',
+    ],
+    jump: "噴射二段跳/懸浮",
+    block: "力場防禦(超載)",
+    light: "動力直拳",
+    heavy: "噴射衝撞(空中)",
+    special: "掌心衝擊砲",
+    super: "集束砲(滿氣)",
+  },
+};
+
+function renderHeroMovelistItems(heroId, keys) {
+  const spec = MOVELIST_SPECS[sanitizeHero(heroId)];
+  if (!keys) return spec.passive;
   const row = (k, d) => `<li><span class="mv-keys">${k}</span><span class="mv-desc">${d}</span></li>`;
-  if (heroId === "spidey") {
-    return [
-      row(keys.move, "左右移動"),
-      row(keys.jump, "二段跳 / 滑翔"),
-      row(keys.block, "感應防禦(反擊)"),
-      row(keys.light, "蜘蛛連擊拳"),
-      row(keys.heavy, "飛踢(空中+)"),
-      row(keys.special, "蛛絲(減速)"),
-      row(keys.super, "超必殺(滿氣)"),
-    ];
-  }
   return [
     row(keys.move, "左右移動"),
-    row(keys.jump, "高跳 / 跳背"),
-    row(keys.block, "舉盾防禦(蓄能)"),
-    row(keys.light, "美隊直拳"),
-    row(keys.heavy, "盾牌猛擊"),
-    row(keys.special, "迴旋飛盾"),
-    row(keys.super, "超必殺(滿氣)"),
+    row(keys.jump, spec.jump),
+    row(keys.block, spec.block),
+    row(keys.light, spec.light),
+    row(keys.heavy, spec.heavy),
+    row(keys.special, spec.special),
+    row(keys.super, spec.super),
   ];
 }
 
 function updateMovelistUI() {
   if (!movelistP1List || !movelistP2List) return;
-  const heroLabel = { spidey: "蜘蛛人", cap: "美國隊長" };
+  const heroLabel = Object.fromEntries(HERO_ORDER.map((id) => [id, HERO_META[id].zhName]));
 
   const p1Id = net.active ? (net.role === "host" ? net.myHero : net.peerHero) : p1Hero;
   const p2Id = net.active ? (net.role === "host" ? net.peerHero : net.myHero) : p2HeroOverride;
@@ -1072,7 +1242,7 @@ function updateLocalSelectUI() {
     btn.classList.toggle("selected-p2", btn.dataset.hero === p2HeroOverride);
   });
 
-  const nameMap = { spidey: "蜘蛛人", cap: "美國隊長" };
+  const nameMap = Object.fromEntries(HERO_ORDER.map((id) => [id, HERO_META[id].zhName]));
   const p2Label = aiEnabled ? "電腦" : "2P";
   localMatchupPreview.textContent = `1P ${nameMap[p1Hero]}  VS  ${p2Label} ${nameMap[p2HeroOverride]}`;
   if (mirrorHintEl) {
@@ -1085,7 +1255,7 @@ if (screenLocalSelect) {
   screenLocalSelect.querySelectorAll(".hero-card-sm[data-slot]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const slot = btn.dataset.slot;
-      const hero = btn.dataset.hero === "cap" ? "cap" : "spidey";
+      const hero = sanitizeHero(btn.dataset.hero, "spidey");
       if (slot === "p1") p1Hero = hero;
       else p2HeroOverride = hero;
       updateLocalSelectUI();
@@ -1178,26 +1348,18 @@ if (roomCodeInput) {
   });
 }
 
-if (pickSpideyBtn) {
-  pickSpideyBtn.addEventListener("click", () => {
-    if (!net.active) return;
-    net.myHero = "spidey";
-    net.myReady = false;
-    sendNet({ type: "select", hero: net.myHero, ready: net.myReady });
-    updateLobbyUI();
-    updateTouchSkillLabels();
-  });
-}
-
-if (pickCapBtn) {
-  pickCapBtn.addEventListener("click", () => {
-    if (!net.active) return;
-    net.myHero = "cap";
-    net.myReady = false;
-    sendNet({ type: "select", hero: net.myHero, ready: net.myReady });
-    updateLobbyUI();
-    updateTouchSkillLabels();
-  });
+for (const hid of HERO_ORDER) {
+  const btn = pickHeroBtns[hid];
+  if (btn) {
+    btn.addEventListener("click", () => {
+      if (!net.active) return;
+      net.myHero = hid;
+      net.myReady = false;
+      sendNet({ type: "select", hero: net.myHero, ready: net.myReady });
+      updateLobbyUI();
+      updateTouchSkillLabels();
+    });
+  }
 }
 
 if (btnReadyFight) {
@@ -1307,8 +1469,8 @@ const MOVE_DATA = {
       key: "G",
       shortName: "飛踢",
       name: "飛躍蜘蛛踢",
-      cooldown: 1.30,
-      startup: 0.12,
+      cooldown: 1.24,
+      startup: 0.11,
       active: 0.24,
       recovery: 0.19,
       damage: 17,
@@ -1362,7 +1524,7 @@ const MOVE_DATA = {
       key: "J",
       shortName: "直拳",
       name: "美隊直拳",
-      cooldown: 0.47,
+      cooldown: 0.45,
       startup: 0.07,
       active: 0.14,
       recovery: 0.13,
@@ -1380,7 +1542,7 @@ const MOVE_DATA = {
       key: "K",
       shortName: "盾擊",
       name: "盾牌猛擊",
-      cooldown: 1.32,
+      cooldown: 1.30,
       startup: 0.12,
       active: 0.24,
       recovery: 0.20,
@@ -1399,11 +1561,11 @@ const MOVE_DATA = {
       key: "L",
       shortName: "飛盾",
       name: "汎合金飛盾",
-      cooldown: 2.60,
+      cooldown: 2.55,
       startup: 0.13,
       active: 0.12,
       recovery: 0.22,
-      damage: 15,
+      damage: 14,
       knockbackX: 280,
       knockbackY: -140,
       meterGain: 18,
@@ -1420,7 +1582,7 @@ const MOVE_DATA = {
       startup: 0.15,
       active: 0.38,
       recovery: 0.21,
-      damage: 33,
+      damage: 34,
       knockbackX: 540,
       knockbackY: -330,
       range: 138,
@@ -1432,30 +1594,184 @@ const MOVE_DATA = {
       allowAir: true,
     },
   },
+  hulk: {
+    light: {
+      key: "F",
+      shortName: "重拳",
+      name: "伽瑪重拳",
+      cooldown: 0.55,
+      startup: 0.08,
+      active: 0.15,
+      recovery: 0.15,
+      damage: 13,
+      knockbackX: 240,
+      knockbackY: -105,
+      range: 118,
+      dashVx: 222,
+      meterGain: 14,
+      pose: "hulk_punch",
+      heavy: false,
+      allowAir: true,
+    },
+    heavy: {
+      key: "G",
+      shortName: "猛砸",
+      name: "浩克猛砸",
+      cooldown: 1.50,
+      startup: 0.14,
+      active: 0.25,
+      recovery: 0.22,
+      damage: 19,
+      knockbackX: 415,
+      knockbackY: -240,
+      range: 130,
+      dashVx: 365,
+      jumpVy: -295,
+      meterGain: 20,
+      pose: "hulk_smash",
+      heavy: true,
+      usesRagePower: true,
+      allowAir: true,
+    },
+    special: {
+      key: "H",
+      shortName: "震波",
+      name: "雷霆衝擊波",
+      cooldown: 2.75,
+      startup: 0.15,
+      active: 0.14,
+      recovery: 0.23,
+      damage: 16,
+      knockbackX: 290,
+      knockbackY: -115,
+      meterGain: 18,
+      pose: "hulk_smash",
+      projectile: "gamma",
+      usesRagePower: true,
+      allowAir: false,
+    },
+    super: {
+      key: "R",
+      shortName: "超必殺",
+      name: "伽瑪毀滅暴走",
+      cooldown: 1.00,
+      startup: 0.16,
+      active: 0.40,
+      recovery: 0.22,
+      damage: 34,
+      knockbackX: 550,
+      knockbackY: -345,
+      range: 144,
+      dashVx: 640,
+      pose: "hulk_smash",
+      heavy: true,
+      isSuper: true,
+      usesRagePower: true,
+      allowAir: true,
+    },
+  },
+  ironman: {
+    light: {
+      key: "F",
+      shortName: "直拳",
+      name: "動力直拳",
+      cooldown: 0.45,
+      startup: 0.06,
+      active: 0.14,
+      recovery: 0.13,
+      damage: 12,
+      knockbackX: 195,
+      knockbackY: -90,
+      range: 116,
+      dashVx: 245,
+      meterGain: 15,
+      pose: "ironman_punch",
+      heavy: false,
+      allowAir: true,
+    },
+    heavy: {
+      key: "G",
+      shortName: "衝撞",
+      name: "噴射衝撞",
+      cooldown: 1.24,
+      startup: 0.10,
+      active: 0.24,
+      recovery: 0.18,
+      damage: 18,
+      knockbackX: 380,
+      knockbackY: -210,
+      range: 128,
+      dashVx: 430,
+      jumpVy: -250,
+      meterGain: 20,
+      pose: "ironman_punch",
+      heavy: true,
+      usesArcPower: true,
+      allowAir: true,
+    },
+    special: {
+      key: "H",
+      shortName: "掌砲",
+      name: "掌心衝擊砲",
+      cooldown: 2.10,
+      startup: 0.10,
+      active: 0.12,
+      recovery: 0.19,
+      damage: 17,
+      knockbackX: 270,
+      knockbackY: -120,
+      meterGain: 19,
+      pose: "ironman_blast",
+      projectile: "repulsor",
+      usesArcPower: true,
+      allowAir: true,
+    },
+    super: {
+      key: "R",
+      shortName: "超必殺",
+      name: "胸口電弧集束砲",
+      cooldown: 1.00,
+      startup: 0.11,
+      active: 0.40,
+      recovery: 0.21,
+      damage: 36,
+      knockbackX: 520,
+      knockbackY: -310,
+      range: 430,
+      beamWidth: 430,
+      dashVx: 140,
+      pose: "ironman_blast",
+      heavy: true,
+      isSuper: true,
+      usesArcPower: true,
+      allowAir: true,
+    },
+  },
 };
 
 function createFighter(id, x, facing) {
-  const isSpidey = id === "spidey";
+  const safeId = sanitizeHero(id);
+  const meta = HERO_META[safeId];
   return {
-    id,
-    name: isSpidey ? "SPIDER-MAN" : "CAPTAIN AMERICA",
-    zhName: isSpidey ? "蜘蛛人" : "美國隊長",
+    id: safeId,
+    name: meta.name,
+    zhName: meta.zhName,
     x,
     y: GROUND_Y,
     vx: 0,
     vy: 0,
     facing,
-    maxHp: 180,
-    hp: 180,
-    trailHp: 180,
+    maxHp: meta.maxHp,
+    hp: meta.maxHp,
+    trailHp: meta.maxHp,
     meter: 0,
     maxMeter: 100,
-    speed: isSpidey ? 345 : 282,
-    jumpForce: isSpidey ? -880 : -830,
-    maxAirJumps: isSpidey ? 1 : 0,
-    airJumpsLeft: isSpidey ? 1 : 0,
+    speed: meta.speed,
+    jumpForce: meta.jumpForce,
+    maxAirJumps: meta.maxAirJumps,
+    airJumpsLeft: meta.maxAirJumps,
     isGliding: false,
-    blockReduction: isSpidey ? 0.79 : 0.85,
+    blockReduction: meta.blockReduction,
     state: "idle", // idle | move | jump | block | attack | hit | ko
     stateTimer: 0,
     currentMove: null,
@@ -1466,6 +1782,8 @@ function createFighter(id, x, facing) {
     hasShield: true, // Cap temporarily loses shield while it flies
     shieldChargedTimer: 0, // Cap passive: blocking empowers next shield attack +20%
     spiderSenseTimer: 0, // Spidey passive: blocking empowers next attack +15%
+    rageTimer: 0, // Hulk passive: blocking empowers next heavy/special +18%
+    arcChargeTimer: 0, // Iron Man passive: blocking empowers next energy attack +18%
     slowTimer: 0,
     combatIdleTimer: 0,
     isRegening: false,
@@ -1564,7 +1882,7 @@ function resetRound(keepWins = true) {
     gameState.p1Wins = 0;
     gameState.p2Wins = 0;
   }
-  const p2Hero = p2HeroOverride || (p1Hero === "spidey" ? "cap" : "spidey");
+  const p2Hero = sanitizeHero(p2HeroOverride || (p1Hero === "spidey" ? "cap" : "spidey"));
   gameState.p1 = createFighter(p1Hero, 250, 1);
   gameState.p2 = createFighter(p2Hero, W - 250, -1);
   gameState.projectiles = [];
@@ -1656,6 +1974,10 @@ function applyDamage(
   if (attacker.id === "spidey" && attacker.y < GROUND_Y - 18 && !isProjectile) {
     dmg = Math.round(dmg * 1.15);
   }
+  // Hulk passive: low-HP (<38%) Gamma Rampage +10% melee/special power!
+  if (attacker.id === "hulk" && attacker.hp <= attacker.maxHp * 0.38 && !isProjectile) {
+    dmg = Math.round(dmg * 1.10);
+  }
 
   // Check if attacker hit from behind defender's back (cross-up!)
   const fromBack =
@@ -1665,31 +1987,47 @@ function applyDamage(
   if (defender.state === "block" && defender.y >= GROUND_Y - 2 && !fromBack) {
     const capShieldActive = defender.id === "cap" && defender.hasShield;
     const spideySenseBlock = defender.id === "spidey";
+    const hulkGuard = defender.id === "hulk";
+    const ironGuard = defender.id === "ironman";
     const red = capShieldActive ? 0.85 : defender.id === "cap" ? 0.62 : defender.blockReduction;
 
-    // Captain America enhanced shield blocks light & projectiles with 0 chip; Spidey agile guard blocks light with 0 chip!
-    const zeroChip = (capShieldActive && (moveKey === "light" || isProjectile)) || (spideySenseBlock && moveKey === "light");
+    const zeroChip =
+      (capShieldActive && (moveKey === "light" || isProjectile)) ||
+      (ironGuard && (moveKey === "light" || isProjectile)) ||
+      ((spideySenseBlock || hulkGuard) && moveKey === "light");
     const chip = zeroChip ? 0 : Math.max(1, Math.round(dmg * (1 - red)));
 
     if (chip > 0) {
       defender.hp = Math.max(1, defender.hp - chip);
     }
-    defender.vx = capShieldActive ? 0 : Math.sign(defender.x - attacker.x || attacker.facing) * kbX * (spideySenseBlock ? 0.25 : 0.42);
+    const kbScale = capShieldActive ? 0 : hulkGuard ? 0.18 : spideySenseBlock ? 0.25 : ironGuard ? 0.28 : 0.42;
+    defender.vx = Math.sign(defender.x - attacker.x || attacker.facing) * kbX * kbScale;
     attacker.meter = Math.min(attacker.maxMeter, attacker.meter + 7);
-    defender.meter = Math.min(defender.maxMeter, defender.meter + (capShieldActive ? 12 : spideySenseBlock ? 11 : 9));
+    defender.meter = Math.min(defender.maxMeter, defender.meter + (capShieldActive ? 12 : spideySenseBlock || ironGuard ? 11 : 10));
 
+    let sparkColor = "#93c5fd";
     if (capShieldActive) {
       defender.shieldChargedTimer = 2.5;
+      sparkColor = "#60a5fa";
       spawnCallout("盾牌格擋！蓄能 +20%", defender.x, defender.y - 180, "#60a5fa", 0.92);
     } else if (spideySenseBlock) {
-      defender.spiderSenseTimer = 1.6;
+      defender.spiderSenseTimer = 2.1;
+      sparkColor = "#f87171";
       spawnCallout("蜘蛛感應！反擊 +15%", defender.x, defender.y - 180, "#f87171", 0.92);
+    } else if (hulkGuard) {
+      defender.rageTimer = 2.5;
+      sparkColor = "#4ade80";
+      spawnCallout("伽瑪狂怒！反擊 +16%", defender.x, defender.y - 180, "#4ade80", 0.92);
+    } else if (ironGuard) {
+      defender.arcChargeTimer = 3.0;
+      sparkColor = "#38bdf8";
+      spawnCallout("反應爐超載 +18%", defender.x, defender.y - 180, "#38bdf8", 0.92);
     } else {
       spawnCallout("GUARD!", defender.x, defender.y - 165, "#93c5fd", 0.9);
     }
 
     sfx.block();
-    spawnSparks(hitX, hitY, capShieldActive ? "#60a5fa" : spideySenseBlock ? "#f87171" : "#93c5fd", capShieldActive ? 14 : 11, 240);
+    spawnSparks(hitX, hitY, sparkColor, capShieldActive ? 14 : 11, 240);
     gameState.hitstop = 0.04;
     return true;
   }
@@ -1757,8 +2095,8 @@ function endRound(winnerKey) {
 
   const p1Label = `${gameState.p1.zhName} ${gameState.p1.name}`;
   const p2Label = `${gameState.p2.zhName} ${gameState.p2.name}`;
-  const p1Voice = gameState.p1.id === "spidey" ? "announcer_spidey_win" : "announcer_cap_win";
-  const p2Voice = gameState.p2.id === "spidey" ? "announcer_spidey_win" : "announcer_cap_win";
+  const p1Voice = HERO_META[gameState.p1.id].winVoice;
+  const p2Voice = HERO_META[gameState.p2.id].winVoice;
 
   if (winnerKey === "p1") {
     gameState.p1Wins++;
@@ -1802,7 +2140,7 @@ function startMove(fighter, moveKey) {
   fighter.cooldowns[moveKey] = move.cooldown;
   fighter.combatIdleTimer = 0;
 
-  // Apply Cap shield charge (+20%) or Spidey Spider-Sense counter (+15%)
+  // Apply passive counter buffs
   let empowered = false;
   let empoweredMult = 1;
   if (fighter.id === "cap" && move.usesShieldPower && fighter.shieldChargedTimer > 0) {
@@ -1813,25 +2151,44 @@ function startMove(fighter, moveKey) {
     empowered = true;
     empoweredMult = 1.15;
     fighter.spiderSenseTimer = 0;
+  } else if (fighter.id === "hulk" && move.usesRagePower && fighter.rageTimer > 0) {
+    empowered = true;
+    empoweredMult = 1.16;
+    fighter.rageTimer = 0;
+  } else if (fighter.id === "ironman" && move.usesArcPower && fighter.arcChargeTimer > 0) {
+    empowered = true;
+    empoweredMult = 1.18;
+    fighter.arcChargeTimer = 0;
   }
 
   const voiceCh = fighter === gameState.p1 ? "p1" : "p2";
   if (move.isSuper) {
     fighter.meter = 0;
     gameState.flashAlpha = 0.65;
-    gameState.flashColor = fighter.id === "spidey" ? "#ef4444" : "#3b82f6";
+    gameState.flashColor = HERO_META[fighter.id].flashColor;
     gameState.hitstop = 0.1;
-    sfx.superMove();
+    if (fighter.id === "ironman") sfx.unibeam();
+    else if (fighter.id === "hulk") sfx.hulkSmash();
+    else sfx.superMove();
     spawnCallout(move.name + "!!", fighter.x, fighter.y - 210, "#facc15", 1.2);
-    playVoice(fighter.id === "spidey" ? "spidey_super" : "cap_super", voiceCh, 0.95, 400);
+    const superVoice = { spidey: "spidey_super", cap: "cap_super", hulk: "hulk_super", ironman: "ironman_super" }[fighter.id];
+    playVoice(superVoice, voiceCh, 0.95, 400);
   } else if (move.projectile === "web") {
     sfx.webShoot();
     playVoice("spidey_web", voiceCh, 0.86, 700);
   } else if (move.projectile === "shield") {
     sfx.shieldThrow();
     playVoice("cap_throw", voiceCh, 0.88, 700);
+  } else if (move.projectile === "gamma") {
+    sfx.thunderclap();
+    playVoice("hulk_clap", voiceCh, 0.90, 700);
+  } else if (move.projectile === "repulsor") {
+    sfx.repulsor();
+    playVoice("ironman_repulsor", voiceCh, 0.88, 700);
   } else if (moveKey === "heavy") {
-    playVoice(fighter.id === "spidey" ? "spidey_kick" : "cap_bash", voiceCh, 0.86, 750);
+    if (fighter.id === "hulk") sfx.hulkSmash();
+    const heavyVoice = { spidey: "spidey_kick", cap: "cap_bash", hulk: "hulk_smash", ironman: "ironman_heavy" }[fighter.id];
+    playVoice(heavyVoice, voiceCh, 0.86, 750);
   }
 
   fighter.state = "attack";
@@ -1954,34 +2311,40 @@ function computeAiInput(ai = gameState.p2, foe = gameState.p1, dt = 1 / 60) {
   // Threat reaction: roll ONCE per reactCooldown window (prevents 60fps per-frame auto-block!)
   const incomingProj = gameState.projectiles.some((p) => p.owner !== ai && Math.abs(p.x - ai.x) < 165);
   const meleeThreat = foe.state === "attack" && dist < 135;
+  const isAerialHero = !!HERO_META[ai.id].canHover;
   if ((incomingProj || meleeThreat) && mem.reactCooldown <= 0) {
     mem.reactCooldown = 0.52;
-    const blockChance = ai.id === "cap" ? 0.34 : 0.24;
+    const blockChance = ai.id === "cap" ? 0.34 : ai.id === "hulk" ? 0.28 : 0.25;
     const r = Math.random();
     if (r < blockChance && ai.y >= GROUND_Y - 2) {
       mem.blockHoldTimer = 0.28 + Math.random() * 0.14;
       res.block = true;
       return res;
     }
-    if (r < blockChance + (ai.id === "spidey" ? 0.28 : 0.14) && ai.y >= GROUND_Y - 2) {
+    if (r < blockChance + (isAerialHero ? 0.28 : 0.14) && ai.y >= GROUND_Y - 2) {
       // Jump over incoming threat / cross-up!
       res.jump = true;
       if (towardDir < 0) res.left = true;
       else res.right = true;
-      if (ai.id === "spidey") mem.glideTimer = 0.45;
+      if (isAerialHero) mem.glideTimer = 0.45;
       return res;
     }
   }
 
-  // Air movement & Spider-Man flight/double-jump
+  // Air movement & aerial hero flight/double-jump
   if (ai.y < GROUND_Y - 2) {
     if (towardDir < 0) res.left = true;
     else res.right = true;
-    if (ai.id === "spidey" && mem.glideTimer > 0) {
+    if (isAerialHero && mem.glideTimer > 0) {
       res.jumpHeld = true;
     }
-    if (ai.id === "spidey" && ai.airJumpsLeft > 0 && ai.vy > 80 && dist < 160 && Math.random() < 0.08) {
+    if (isAerialHero && ai.airJumpsLeft > 0 && ai.vy > 80 && dist < 160 && Math.random() < 0.08) {
       res.jump = true;
+    }
+    if (ai.id === "ironman" && dist > 160 && ai.cooldowns.special <= 0 && mem.actionCooldown <= 0 && Math.random() < 0.45) {
+      res.special = true;
+      mem.actionCooldown = 0.65;
+      return res;
     }
     if (dist < 115 && ai.cooldowns.heavy <= 0 && mem.actionCooldown <= 0) {
       res.heavy = true;
@@ -2004,20 +2367,22 @@ function computeAiInput(ai = gameState.p2, foe = gameState.p1, dt = 1 / 60) {
   }
 
   if (mem.actionCooldown <= 0) {
-    if (ai.meter >= ai.maxMeter && ai.cooldowns.super <= 0 && dist < 300 && Math.random() < 0.55) {
+    const canSpecial = ai.cooldowns.special <= 0 && (ai.id !== "cap" || ai.hasShield);
+    const superRange = ai.id === "ironman" ? 410 : 300;
+    if (ai.meter >= ai.maxMeter && ai.cooldowns.super <= 0 && dist < superRange && Math.random() < 0.55) {
       res.superMove = true;
       mem.actionCooldown = 0.75;
-    } else if (ai.id === "spidey" && ai.y >= GROUND_Y - 2 && dist < 165 && foe.state === "block" && Math.random() < 0.45) {
+    } else if (isAerialHero && ai.y >= GROUND_Y - 2 && dist < 165 && foe.state === "block" && Math.random() < 0.45) {
       res.jump = true;
       mem.glideTimer = 0.55;
       mem.actionCooldown = 0.45;
-    } else if (dist < 112 && ai.cooldowns.light <= 0 && Math.random() < 0.65) {
+    } else if (dist < 118 && ai.cooldowns.light <= 0 && Math.random() < 0.65) {
       res.light = true;
       mem.actionCooldown = 0.44;
     } else if (dist < 155 && ai.cooldowns.heavy <= 0 && Math.random() < 0.5) {
       res.heavy = true;
       mem.actionCooldown = 0.62;
-    } else if (dist > 175 && ai.cooldowns.special <= 0 && (ai.id === "spidey" || ai.hasShield) && Math.random() < 0.48) {
+    } else if (dist > 175 && canSpecial && Math.random() < 0.48) {
       res.special = true;
       mem.actionCooldown = 0.78;
     } else {
@@ -2045,6 +2410,8 @@ function updateFighter(f, opp, input, dt) {
   if (f.slowTimer > 0) f.slowTimer = Math.max(0, f.slowTimer - dt);
   if (f.shieldChargedTimer > 0) f.shieldChargedTimer = Math.max(0, f.shieldChargedTimer - dt);
   if (f.spiderSenseTimer > 0) f.spiderSenseTimer = Math.max(0, f.spiderSenseTimer - dt);
+  if (f.rageTimer > 0) f.rageTimer = Math.max(0, f.rageTimer - dt);
+  if (f.arcChargeTimer > 0) f.arcChargeTimer = Math.max(0, f.arcChargeTimer - dt);
   if (f.turnCooldown > 0) f.turnCooldown = Math.max(0, f.turnCooldown - dt);
   if (f.comboTimer > 0) {
     f.comboTimer -= dt;
@@ -2093,7 +2460,7 @@ function updateFighter(f, opp, input, dt) {
       f.vy = 0;
       f.vx *= 0.8;
     }
-    const maxKoAngle = f.id === "spidey" ? 0.65 : 1.05;
+    const maxKoAngle = HERO_META[f.id].maxKoAngle;
     f.koRotation = Math.min(maxKoAngle, f.koRotation + 4.0 * dt);
     f.x = Math.max(STAGE_LEFT, Math.min(STAGE_RIGHT, f.x));
     return;
@@ -2176,15 +2543,54 @@ function updateFighter(f, opp, input, dt) {
           hitOnReturn: false,
           hitOnOut: false,
         });
+      } else if (m.projectile === "gamma") {
+        gameState.projectiles.push({
+          type: "gamma",
+          owner: f,
+          x: f.x + f.facing * 74,
+          y: GROUND_Y - 34,
+          vx: f.facing * 520,
+          startX: f.x,
+          damage: projDmg,
+          kbX: m.knockbackX,
+          kbY: m.knockbackY,
+          radius: 34,
+          spin: 0,
+          returning: false,
+        });
+        gameState.shake = Math.max(gameState.shake, 7);
+      } else if (m.projectile === "repulsor") {
+        gameState.projectiles.push({
+          type: "repulsor",
+          owner: f,
+          x: f.x + f.facing * 74,
+          y: f.y - 108,
+          vx: f.facing * 670,
+          startX: f.x,
+          damage: projDmg,
+          kbX: m.knockbackX,
+          kbY: m.knockbackY,
+          radius: 26,
+          spin: 0,
+          returning: false,
+        });
       }
     }
 
-    // Melee hit detection during active window (supports aerial attacks!)
+    // Melee / Unibeam hit detection during active window (supports aerial & long beam attacks!)
     if (!m.projectile && !f.moveHasHit && f.moveElapsed >= m.startup && f.moveElapsed <= m.startup + m.active) {
-      const reachX = f.x + f.facing * (m.range * 0.65);
-      const dx = Math.abs(opp.x - reachX);
-      const dy = Math.abs(opp.y - f.y);
-      if (dx < m.range * 0.65 && dy < 125 && opp.alive) {
+      let inRange = false;
+      if (m.beamWidth) {
+        const forwardDx = (opp.x - f.x) * f.facing;
+        const dy = Math.abs(opp.y - f.y);
+        inRange = forwardDx >= -20 && forwardDx <= m.beamWidth && dy < 135;
+      } else {
+        const reachX = f.x + f.facing * (m.range * 0.65);
+        const dx = Math.abs(opp.x - reachX);
+        const dy = Math.abs(opp.y - f.y);
+        inRange = dx < m.range * 0.65 && dy < 125;
+      }
+      if (inRange && opp.alive) {
         f.moveHasHit = true;
         const dmg = m.empowered ? Math.round(m.damage * (m.empoweredMult || 1.2)) : m.damage;
         applyDamage(
@@ -2252,7 +2658,8 @@ function updateFighter(f, opp, input, dt) {
       if (input.right) moveX += 1;
 
       const airborne = f.y < GROUND_Y - 1;
-      const airBoost = airborne && f.id === "spidey" ? 1.22 : 1.0;
+      const canHover = !!HERO_META[f.id].canHover;
+      const airBoost = airborne && canHover ? (f.id === "spidey" ? 1.22 : 1.15) : 1.0;
       f.vx = moveX * f.speed * speedMult * airBoost;
 
       // Ground Jump
@@ -2260,17 +2667,17 @@ function updateFighter(f, opp, input, dt) {
         f.vy = f.jumpForce;
         sfx.jump();
       } else if (input.jump && airborne && f.airJumpsLeft > 0) {
-        // Spider-Man Air Double-Jump / Web-Swing Flight!
+        // Air Double-Jump (Spider-Man web swing / Iron Man rocket thruster boost!)
         f.airJumpsLeft--;
-        f.vy = -730;
+        f.vy = f.id === "ironman" ? -710 : -730;
         sfx.jump();
-        spawnSparks(f.x, f.y - 60, "#bae6fd", 8, 180);
-        spawnCallout("空中飛躍!", f.x, f.y - 165, "#7dd3fc", 0.85);
+        spawnSparks(f.x, f.y - 40, f.id === "ironman" ? "#fde047" : "#bae6fd", 9, 190);
+        spawnCallout(f.id === "ironman" ? "噴射躍升!" : "空中飛躍!", f.x, f.y - 165, f.id === "ironman" ? "#fde047" : "#7dd3fc", 0.85);
       }
 
-      // Spider-Man Web-Glide (hold W while descending in midair)
-      if (airborne && f.id === "spidey" && input.jumpHeld && f.vy > 140) {
-        f.vy = 165;
+      // Midair Hover / Glide (hold jump while descending)
+      if (airborne && canHover && input.jumpHeld && f.vy > 140) {
+        f.vy = f.id === "ironman" ? 155 : 165;
         f.isGliding = true;
       }
 
@@ -2327,7 +2734,7 @@ function updateProjectiles(dt) {
           p.returning = true;
         } else if (p.returning && !p.hitOnReturn) {
           p.hitOnReturn = true;
-          applyDamage(p.owner, opp, 5, 160, -80, p.x, p.y, false, null, "special", true);
+          applyDamage(p.owner, opp, 4, 160, -80, p.x, p.y, false, null, "special", true);
         }
       }
     } else if (p.type === "web") {
@@ -2347,6 +2754,50 @@ function updateProjectiles(dt) {
       if (opp.alive && Math.abs(p.x - opp.x) < 46 && Math.abs(p.y - (opp.y - 95)) < 85) {
         applyDamage(p.owner, opp, p.damage, p.kbX, p.kbY, p.x, p.y, false, "slow", "special", true);
         spawnSparks(p.x, p.y, "#e0f2fe", 16, 260);
+        gameState.projectiles.splice(i, 1);
+        continue;
+      }
+      if (p.x < -80 || p.x > W + 80) {
+        gameState.projectiles.splice(i, 1);
+      }
+    } else if (p.type === "gamma") {
+      if (Math.random() < 0.65) {
+        gameState.particles.push({
+          x: p.x - Math.sign(p.vx) * 18,
+          y: GROUND_Y - 6 - Math.random() * 24,
+          vx: -Math.sign(p.vx) * 50,
+          vy: -20 - Math.random() * 45,
+          life: 0.22,
+          maxLife: 0.22,
+          size: 4,
+          color: "#4ade80",
+        });
+      }
+      if (opp.alive && Math.abs(p.x - opp.x) < 52 && Math.abs(p.y - (opp.y - 65)) < 85) {
+        applyDamage(p.owner, opp, p.damage, p.kbX, p.kbY, p.x, p.y, true, null, "special", true);
+        spawnSparks(p.x, p.y, "#4ade80", 18, 300);
+        gameState.projectiles.splice(i, 1);
+        continue;
+      }
+      if (Math.abs(p.x - p.startX) > 480 || p.x < -80 || p.x > W + 80) {
+        gameState.projectiles.splice(i, 1);
+      }
+    } else if (p.type === "repulsor") {
+      if (Math.random() < 0.7) {
+        gameState.particles.push({
+          x: p.x - Math.sign(p.vx) * 16,
+          y: p.y + (Math.random() - 0.5) * 12,
+          vx: -Math.sign(p.vx) * 55,
+          vy: (Math.random() - 0.5) * 25,
+          life: 0.18,
+          maxLife: 0.18,
+          size: 3.5,
+          color: "#38bdf8",
+        });
+      }
+      if (opp.alive && Math.abs(p.x - opp.x) < 46 && Math.abs(p.y - (opp.y - 95)) < 85) {
+        applyDamage(p.owner, opp, p.damage, p.kbX, p.kbY, p.x, p.y, false, null, "special", true);
+        spawnSparks(p.x, p.y, "#38bdf8", 16, 280);
         gameState.projectiles.splice(i, 1);
         continue;
       }
@@ -2553,8 +3004,9 @@ function update(dt) {
 // Rendering
 // ============================================================================
 function getFighterSpriteKey(f) {
+  const meta = HERO_META[f.id];
   if (f.state === "ko" || f.state === "hit") {
-    return f.id === "spidey" ? "spidey_hit" : "cap_hit";
+    return meta.hitKey;
   }
   if (f.state === "attack" && f.currentMove) {
     return f.currentMove.pose;
@@ -2562,17 +3014,18 @@ function getFighterSpriteKey(f) {
   if (f.id === "cap" && !f.hasShield) {
     return "cap_throw";
   }
-  return f.id === "spidey" ? "spidey_idle" : "cap_idle";
+  return meta.idleKey;
 }
 
 function drawFighter(f, timeSec) {
+  const meta = HERO_META[f.id];
   const spriteKey = getFighterSpriteKey(f);
   const img = assets[spriteKey];
   if (!img || !img.complete) return;
 
-  // Target display height ~190px (scaled proportionally per pose)
-  const baseIdleH = f.id === "spidey" ? assets.spidey_idle.height : assets.cap_idle.height;
-  const targetScale = 192 / (baseIdleH || 340);
+  const baseIdleImg = assets[meta.idleKey];
+  const baseIdleH = baseIdleImg ? baseIdleImg.height : 340;
+  const targetScale = (meta.displayH || 192) / (baseIdleH || 340);
 
   // Ground shadow
   const airRatio = Math.max(0.35, 1 - (GROUND_Y - f.y) / 360);
@@ -2622,7 +3075,7 @@ function drawFighter(f, timeSec) {
   const drawW = img.width * targetScale;
   const drawH = img.height * targetScale;
 
-  // Spider-Man Web-Glide visual (thin web strand up into the sky while gliding!)
+  // Hover visual: Spider-Man web strand OR Iron Man twin boot thruster flames!
   if (f.id === "spidey" && f.isGliding) {
     ctx.save();
     ctx.strokeStyle = "rgba(224, 242, 254, 0.85)";
@@ -2632,17 +3085,40 @@ function drawFighter(f, timeSec) {
     ctx.lineTo(65, -240);
     ctx.stroke();
     ctx.restore();
+  } else if (f.id === "ironman" && f.isGliding) {
+    ctx.save();
+    const flk = 18 + Math.sin(timeSec * 45) * 6;
+    for (const bx of [-24, 22]) {
+      const g = ctx.createLinearGradient(bx, 0, bx, flk + 12);
+      g.addColorStop(0, "rgba(224, 242, 254, 0.98)");
+      g.addColorStop(0.5, "rgba(56, 189, 248, 0.85)");
+      g.addColorStop(1, "rgba(250, 204, 21, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(bx - 7, -4);
+      ctx.lineTo(bx + 7, -4);
+      ctx.lineTo(bx, flk + 10);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
-  // Hit flash / Slow tint / Super aura / Cap Shield Charge aura / Regen green glow
+  // Hit flash / Passive Aura / Super glow / Regen glow
   if (f.state === "attack" && f.currentMove && f.currentMove.isSuper) {
-    ctx.shadowColor = f.id === "spidey" ? "#ef4444" : "#38bdf8";
+    ctx.shadowColor = meta.flashColor;
     ctx.shadowBlur = 22;
   } else if (f.id === "cap" && f.shieldChargedTimer > 0) {
     ctx.shadowColor = "#60a5fa";
     ctx.shadowBlur = 18;
   } else if (f.id === "spidey" && f.spiderSenseTimer > 0) {
     ctx.shadowColor = "#f87171";
+    ctx.shadowBlur = 18;
+  } else if (f.id === "hulk" && (f.rageTimer > 0 || f.hp <= f.maxHp * 0.4)) {
+    ctx.shadowColor = "#4ade80";
+    ctx.shadowBlur = f.rageTimer > 0 ? 22 : 14;
+  } else if (f.id === "ironman" && f.arcChargeTimer > 0) {
+    ctx.shadowColor = "#38bdf8";
     ctx.shadowBlur = 18;
   } else if (f.isRegening) {
     ctx.shadowColor = "#4ade80";
@@ -2655,7 +3131,7 @@ function drawFighter(f, timeSec) {
   // Mirror Match alternate 2P suit color so players can easily tell same-character fighters apart
   const isMirrorP2 = f === gameState.p2 && gameState.p1.id === gameState.p2.id;
   if (isMirrorP2) {
-    ctx.filter = f.id === "spidey" ? "hue-rotate(-26deg) saturate(1.18)" : "hue-rotate(28deg) saturate(1.1)";
+    ctx.filter = meta.mirrorFilter;
   }
 
   ctx.drawImage(img, -drawW / 2, -drawH + bobY, drawW, drawH);
@@ -2684,24 +3160,24 @@ function drawFighter(f, timeSec) {
   // Guard energy barrier visual when blocking
   if (f.state === "block") {
     const capShield = f.id === "cap" && f.hasShield;
-    ctx.strokeStyle = f.id === "spidey"
-      ? "rgba(248, 113, 113, 0.85)"
-      : capShield
-        ? "rgba(96, 165, 250, 0.96)"
-        : "rgba(148, 163, 184, 0.7)";
-    ctx.fillStyle = f.id === "spidey"
-      ? "rgba(239, 68, 68, 0.16)"
-      : capShield
-        ? "rgba(59, 130, 246, 0.24)"
-        : "rgba(148, 163, 184, 0.14)";
-    ctx.lineWidth = capShield ? 5 : 4;
+    const guardVisual = {
+      spidey: { stroke: "rgba(248, 113, 113, 0.85)", fill: "rgba(239, 68, 68, 0.16)", width: 4, r: 70 },
+      cap: capShield
+        ? { stroke: "rgba(96, 165, 250, 0.96)", fill: "rgba(59, 130, 246, 0.24)", width: 5, r: 76 }
+        : { stroke: "rgba(148, 163, 184, 0.7)", fill: "rgba(148, 163, 184, 0.14)", width: 4, r: 70 },
+      hulk: { stroke: "rgba(74, 222, 128, 0.9)", fill: "rgba(34, 197, 94, 0.18)", width: 5, r: 78 },
+      ironman: { stroke: "rgba(56, 189, 248, 0.95)", fill: "rgba(14, 165, 233, 0.22)", width: 5, r: 74 },
+    }[f.id];
+    ctx.strokeStyle = guardVisual.stroke;
+    ctx.fillStyle = guardVisual.fill;
+    ctx.lineWidth = guardVisual.width;
     ctx.beginPath();
-    ctx.arc(28, -98, capShield ? 76 : 70, -Math.PI * 0.45, Math.PI * 0.45);
+    ctx.arc(28, -98, guardVisual.r, -Math.PI * 0.45, Math.PI * 0.45);
     ctx.stroke();
     ctx.fill();
   }
 
-  // Attack kinetic slash / shockwave arc during active frames
+  // Attack kinetic slash / Unibeam chest laser beam during active frames
   if (
     f.state === "attack" &&
     f.currentMove &&
@@ -2709,15 +3185,31 @@ function drawFighter(f, timeSec) {
     f.moveElapsed >= f.currentMove.startup &&
     f.moveElapsed <= f.currentMove.startup + f.currentMove.active
   ) {
-    ctx.strokeStyle = f.currentMove.empowered
-      ? "rgba(250, 204, 21, 0.96)"
-      : f.id === "spidey"
-        ? "rgba(255, 230, 120, 0.9)"
-        : "rgba(147, 197, 253, 0.95)";
-    ctx.lineWidth = f.currentMove.heavy ? 6 : 4;
-    ctx.beginPath();
-    ctx.arc(54, -95, f.currentMove.heavy ? 52 : 36, -0.9, 0.9);
-    ctx.stroke();
+    if (f.currentMove.beamWidth) {
+      const bw = f.currentMove.beamWidth;
+      ctx.save();
+      ctx.fillStyle = "rgba(56, 189, 248, 0.35)";
+      ctx.fillRect(14, -144, bw, 56);
+      ctx.fillStyle = "rgba(125, 211, 252, 0.78)";
+      ctx.fillRect(14, -134, bw, 36);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(14, -124, bw, 16);
+      ctx.restore();
+    } else {
+      ctx.strokeStyle = f.currentMove.empowered
+        ? "rgba(250, 204, 21, 0.96)"
+        : f.id === "spidey"
+          ? "rgba(255, 230, 120, 0.9)"
+          : f.id === "hulk"
+            ? "rgba(74, 222, 128, 0.95)"
+            : f.id === "ironman"
+              ? "rgba(56, 189, 248, 0.95)"
+              : "rgba(147, 197, 253, 0.95)";
+      ctx.lineWidth = f.currentMove.heavy ? 6 : 4;
+      ctx.beginPath();
+      ctx.arc(54, -95, f.currentMove.heavy ? 52 : 36, -0.9, 0.9);
+      ctx.stroke();
+    }
   }
 
   ctx.restore();
@@ -2739,6 +3231,35 @@ function drawProjectiles() {
       if (img && img.complete) {
         ctx.drawImage(img, -34, -34, 68, 68);
       }
+    } else if (p.type === "gamma") {
+      ctx.scale(Math.sign(p.vx), 1);
+      ctx.shadowColor = "#22c55e";
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = "rgba(34, 197, 94, 0.42)";
+      ctx.beginPath();
+      ctx.arc(0, 0, 32, -Math.PI * 0.48, Math.PI * 0.48);
+      ctx.lineTo(-18, 22);
+      ctx.lineTo(-18, -22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#86efac";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(6, 0, 28, -Math.PI * 0.46, Math.PI * 0.46);
+      ctx.stroke();
+    } else if (p.type === "repulsor") {
+      ctx.scale(Math.sign(p.vx), 1);
+      ctx.shadowColor = "#38bdf8";
+      ctx.shadowBlur = 18;
+      const g = ctx.createRadialGradient(8, 0, 2, 0, 0, 28);
+      g.addColorStop(0, "#ffffff");
+      g.addColorStop(0.45, "#7dd3fc");
+      g.addColorStop(0.8, "rgba(14, 165, 233, 0.7)");
+      g.addColorStop(1, "rgba(14, 165, 233, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(-6, 0, 30, 15, 0, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
   }
@@ -2778,22 +3299,22 @@ function drawArcadeHUD() {
     ctx.strokeRect(px, py, portSize, portSize);
   }
 
-  const p1PortKey = p1.id === "spidey" ? "portrait_spidey" : "portrait_cap";
-  const p2PortKey = p2.id === "spidey" ? "portrait_spidey" : "portrait_cap";
-  drawPortrait(p1PortX, portY, p1PortKey, p1, p1.id === "spidey" ? "#f87171" : "#60a5fa");
-  drawPortrait(p2PortX, portY, p2PortKey, p2, p2.id === "spidey" ? "#f87171" : "#60a5fa");
+  const p1Meta = HERO_META[p1.id];
+  const p2Meta = HERO_META[p2.id];
+  drawPortrait(p1PortX, portY, p1Meta.portraitKey, p1, p1Meta.accent);
+  drawPortrait(p2PortX, portY, p2Meta.portraitKey, p2, p2Meta.accent);
 
   // Score/Tag header row
   ctx.font = "900 14px Consolas, 'Microsoft JhengHei', sans-serif";
   ctx.textBaseline = "bottom";
   ctx.strokeStyle = "#000000";
   ctx.lineWidth = 4;
-  ctx.fillStyle = p1.id === "spidey" ? "#fca5a5" : "#93c5fd";
+  ctx.fillStyle = p1Meta.softAccent;
   ctx.textAlign = "left";
   const p1Title = `1P  ${p1.zhName} ${p1.name}`;
   ctx.strokeText(p1Title, p1BarX, barY - 4);
   ctx.fillText(p1Title, p1BarX, barY - 4);
-  ctx.fillStyle = p2.id === "spidey" ? "#fca5a5" : "#93c5fd";
+  ctx.fillStyle = p2Meta.softAccent;
   ctx.textAlign = "right";
   const p2Tag = aiEnabled ? "AI" : "2P";
   const p2Title = `${p2.zhName} ${p2.name}  ${p2Tag}`;
@@ -2873,6 +3394,26 @@ function drawArcadeHUD() {
         : fighter.airJumpsLeft > 0
           ? "二段跳就緒"
           : "空中躍動中";
+      return { text, color: "#7dd3fc" };
+    }
+    if (fighter.id === "hulk") {
+      if (fighter.rageTimer > 0) {
+        return { text: "伽瑪狂怒 +18%", color: "#86efac" };
+      }
+      if (fighter.hp <= fighter.maxHp * 0.4) {
+        return { text: "伽瑪暴走 +12%", color: "#4ade80" };
+      }
+      return { text: "狂暴重裝 205HP", color: "#86efac" };
+    }
+    if (fighter.id === "ironman") {
+      if (fighter.arcChargeTimer > 0) {
+        return { text: "反應爐超載 +18%", color: "#fde047" };
+      }
+      const text = fighter.isGliding
+        ? "噴射懸浮中"
+        : fighter.airJumpsLeft > 0
+          ? "噴射跳就緒"
+          : "能源裝甲就緒";
       return { text, color: "#7dd3fc" };
     }
     const text = fighter.shieldChargedTimer > 0
