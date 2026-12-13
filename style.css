@@ -1133,6 +1133,87 @@ kbd {
   color: #fff;
 }
 
+/* 1P CPU Difficulty Tier Selector Bar */
+.ai-difficulty-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  background: rgba(9, 13, 28, 0.76);
+  border: 1px solid #3b4c80;
+  border-radius: 12px;
+  padding: 9px 11px;
+}
+
+.ai-diff-pills {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.diff-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 7px 8px;
+  border-radius: 9px;
+  border: 2px solid #334155;
+  background: rgba(15, 23, 42, 0.94);
+  color: #e2e8f0;
+  cursor: pointer;
+  transition: border-color 0.12s ease, transform 0.1s ease, background 0.12s ease;
+}
+
+.diff-pill:hover {
+  border-color: #94a3b8;
+  transform: translateY(-1px);
+}
+
+.diff-title {
+  font-size: 13.5px;
+  font-weight: 900;
+}
+
+.diff-sub {
+  font-size: 11px;
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.diff-pill[data-diff="easy"].active {
+  border-color: #4ade80;
+  background: rgba(20, 83, 45, 0.65);
+  color: #bbf7d0;
+  box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.25);
+}
+
+.diff-pill[data-diff="easy"].active .diff-sub {
+  color: #dcfce7;
+}
+
+.diff-pill[data-diff="normal"].active {
+  border-color: #38bdf8;
+  background: rgba(12, 53, 89, 0.78);
+  color: #e0f2fe;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.28);
+}
+
+.diff-pill[data-diff="normal"].active .diff-sub {
+  color: #bae6fd;
+}
+
+.diff-pill[data-diff="hard"].active {
+  border-color: #f87171;
+  background: rgba(95, 21, 30, 0.78);
+  color: #fecaca;
+  box-shadow: 0 0 12px rgba(248, 113, 113, 0.32);
+}
+
+.diff-pill[data-diff="hard"].active .diff-sub {
+  color: #fee2e2;
+}
+
 /* Battle Stage Picker & Infinity Stone Drop Toggle Bar */
 .battle-options-bar {
   display: flex;

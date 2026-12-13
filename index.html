@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>漫威街頭格鬥：超級英雄決戰</title>
-  <link rel="stylesheet" href="style.css?v=20261213_8" />
+  <link rel="stylesheet" href="style.css?v=20261213_9" />
 </head>
 <body>
   <div class="arcade-shell">
@@ -125,7 +125,7 @@
           <button id="mode-1p-ai" class="mode-card" type="button">
             <span class="mode-icon">🤖</span>
             <h3>1P 電腦對打</h3>
-            <p>單人挑戰智能電腦 AI，可同時自選你與電腦的角色（可選相同角色練習）。</p>
+            <p>單人挑戰電腦 AI（支援簡單／普通／困難三段難度），可自由選擇雙方角色與地圖。</p>
           </button>
           <button id="mode-2p-local" class="mode-card" type="button">
             <span class="mode-icon">👥</span>
@@ -228,6 +228,24 @@
         </div>
 
         <p id="mirror-hint" class="mirror-hint hidden">⚡ 同角色鏡像對戰：2P 將自動啟用異色戰衣光效以便區分！</p>
+
+        <div id="ai-difficulty-bar" class="ai-difficulty-bar">
+          <span class="opt-label">🤖 電腦 AI 難度選擇（雙方角色血量與傷害完全公平，僅調整電腦反應與戰術）</span>
+          <div class="ai-diff-pills" role="radiogroup" aria-label="電腦 AI 難度">
+            <button class="diff-pill" data-diff="easy" type="button">
+              <span class="diff-title">🌱 簡單</span>
+              <span class="diff-sub">新手練習・破綻較多</span>
+            </button>
+            <button class="diff-pill active" data-diff="normal" type="button">
+              <span class="diff-title">⚔️ 普通</span>
+              <span class="diff-sub">標準對決・攻守均衡</span>
+            </button>
+            <button class="diff-pill" data-diff="hard" type="button">
+              <span class="diff-title">🔥 困難</span>
+              <span class="diff-sub">王牌挑戰・精準反擊</span>
+            </button>
+          </div>
+        </div>
 
         <div class="battle-options-bar">
           <div class="opt-group">
@@ -384,6 +402,6 @@
   </div>
 
   <script src="libs/peerjs.min.js"></script>
-  <script src="game.js?v=20261213_8"></script>
+  <script src="game.js?v=20261213_9"></script>
 </body>
 </html>

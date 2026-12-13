@@ -34,6 +34,7 @@ const headerStageTitleEl = document.getElementById("header-stage-title");
 const btnToggleItemsLocal = document.getElementById("btn-toggle-items-local");
 const btnToggleItemsOnline = document.getElementById("btn-toggle-items-online");
 const onlineOptNoteEl = document.getElementById("online-opt-note");
+const aiDifficultyBarEl = document.getElementById("ai-difficulty-bar");
 
 const pregameModal = document.getElementById("pregame-modal");
 const screenLoading = document.getElementById("screen-loading");
@@ -171,6 +172,59 @@ const btnLeaveRoom = document.getElementById("btn-leave-room");
 const btnReadyFight = document.getElementById("btn-ready-fight");
 
 let aiEnabled = false;
+let aiDifficulty = "normal"; // "easy" | "normal" | "hard"
+const AI_DIFF_META = {
+  easy: {
+    id: "easy",
+    short: "簡單",
+    label: "🌱 簡單",
+    reactWindow: 0.96,
+    blockMult: 0.36,
+    evadeJumpMult: 0.35,
+    cdScale: 1.85,
+    superRoll: 0.28,
+    lightRoll: 0.44,
+    heavyRoll: 0.30,
+    specialRoll: 0.28,
+    itemRange: 140,
+    hesitateDist: 165,
+  },
+  normal: {
+    id: "normal",
+    short: "普通",
+    label: "⚔️ 普通",
+    reactWindow: 0.52,
+    blockMult: 1.0,
+    evadeJumpMult: 1.0,
+    cdScale: 1.0,
+    superRoll: 0.55,
+    lightRoll: 0.65,
+    heavyRoll: 0.50,
+    specialRoll: 0.48,
+    itemRange: 310,
+    hesitateDist: 130,
+  },
+  hard: {
+    id: "hard",
+    short: "困難",
+    label: "🔥 困難",
+    reactWindow: 0.28,
+    blockMult: 1.55,
+    evadeJumpMult: 1.45,
+    cdScale: 0.58,
+    superRoll: 0.90,
+    lightRoll: 0.84,
+    heavyRoll: 0.72,
+    specialRoll: 0.68,
+    itemRange: 460,
+    hesitateDist: 108,
+  },
+};
+
+function sanitizeAiDiff(d) {
+  return AI_DIFF_META[d] ? d : "normal";
+}
+
 let p1Hero = "spidey";
 let p2HeroOverride = "cap";
 
@@ -1273,7 +1327,8 @@ function updateMovelistUI() {
       rightKeys = null;
     }
   } else if (aiEnabled) {
-    if (movelistP2Tag) movelistP2Tag.textContent = "電腦 AI";
+    const diffShort = AI_DIFF_META[aiDifficulty].short;
+    if (movelistP2Tag) movelistP2Tag.textContent = `電腦 AI・${diffShort}`;
     rightKeys = null;
   } else {
     if (movelistP2Tag) movelistP2Tag.textContent = "2P 操控";
@@ -1285,7 +1340,7 @@ function updateMovelistUI() {
   movelistP2List.innerHTML = renderHeroMovelistItems(p2Id, rightKeys).join("");
 
   if (movelistTip) {
-    const p2Who = net.active ? "2P" : (aiEnabled ? "電腦" : "2P");
+    const p2Who = net.active ? "2P" : (aiEnabled ? `電腦(${AI_DIFF_META[aiDifficulty].short})` : "2P");
     const mirrorNote = p1Id === p2Id ? " · 鏡像異色區分" : "";
     const stName = (STAGE_META[activeStageId] || STAGE_META.harbor).zhName;
     const itemNote = itemsEnabled ? "💎 隨機寶石空投：開" : "🚫 無道具純技術";
@@ -1347,8 +1402,9 @@ function triggerRematch() {
 
 function updateLocalSelectUI() {
   if (!screenLocalSelect) return;
-  localSelectTitle.textContent = aiEnabled ? "🤖 1P 電腦對打：選擇雙方角色" : "👥 2P 雙人對打：選擇雙方角色";
-  p2ColHead.textContent = aiEnabled ? "電腦 AI 角色" : "2P 玩家角色";
+  const diffShort = AI_DIFF_META[aiDifficulty].short;
+  localSelectTitle.textContent = aiEnabled ? "🤖 1P 電腦對打：選擇角色、難度與場地" : "👥 2P 雙人對打：選擇雙方角色與場地";
+  p2ColHead.textContent = aiEnabled ? `電腦 AI 角色（${diffShort}）` : "2P 玩家角色";
 
   screenLocalSelect.querySelectorAll(".hero-card-sm[data-slot='p1']").forEach((btn) => {
     btn.classList.toggle("selected-mine", btn.dataset.hero === p1Hero);
@@ -1358,7 +1414,7 @@ function updateLocalSelectUI() {
   });
 
   const nameMap = Object.fromEntries(HERO_ORDER.map((id) => [id, HERO_META[id].zhName]));
-  const p2Label = aiEnabled ? "電腦" : "2P";
+  const p2Label = aiEnabled ? `電腦(${diffShort})` : "2P";
   const stageTxt = selectedStageChoice === "random" ? "隨機地圖" : STAGE_META[selectedStageChoice].zhName;
   const itemTxt = itemsEnabled ? "💎寶石開" : "無道具";
   localMatchupPreview.textContent = `1P ${nameMap[p1Hero]} VS ${p2Label} ${nameMap[p2HeroOverride]} · 📍${stageTxt} · ${itemTxt}`;
@@ -1391,7 +1447,20 @@ function syncBattleOptionsUI() {
   if (onlineOptNoteEl) {
     onlineOptNoteEl.textContent = isOnlineGuest ? "（由 1P 房主設定）" : "（你是房主可切換）";
   }
+  if (aiDifficultyBarEl) {
+    aiDifficultyBarEl.classList.toggle("hidden", !aiEnabled);
+    aiDifficultyBarEl.querySelectorAll(".diff-pill[data-diff]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.diff === aiDifficulty);
+    });
+  }
 }
+
+document.querySelectorAll(".diff-pill[data-diff]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    aiDifficulty = sanitizeAiDiff(btn.dataset.diff);
+    updateLocalSelectUI();
+  });
+});
 
 document.querySelectorAll(".stage-pill[data-stage]").forEach((btn) => {
   btn.addEventListener("click", () => {
@@ -2481,7 +2550,10 @@ function getAiMemory(fighter) {
   return fighter._ai;
 }
 
-function computeAiInput(ai = gameState.p2, foe = gameState.p1, dt = 1 / 60) {
+function computeAiInput(ai = gameState.p2, foe = gameState.p1, dt = 1 / 60, diffOverride = null) {
+  const diff = AI_DIFF_META[diffOverride] || AI_DIFF_META[aiDifficulty] || AI_DIFF_META.normal;
+  const isEasy = diff.id === "easy";
+  const isHard = diff.id === "hard";
   const mem = getAiMemory(ai);
   const dist = Math.abs(ai.x - foe.x);
   const towardDir = foe.x > ai.x ? 1 : -1;
@@ -2512,20 +2584,23 @@ function computeAiInput(ai = gameState.p2, foe = gameState.p1, dt = 1 / 60) {
     return res;
   }
 
-  // Threat reaction: roll ONCE per reactCooldown window (prevents 60fps per-frame auto-block!)
-  const incomingProj = gameState.projectiles.some((p) => p.owner !== ai && Math.abs(p.x - ai.x) < 165);
-  const meleeThreat = foe.state === "attack" && dist < 135;
+  // Threat reaction: roll ONCE per reactCooldown window (scaled by AI difficulty!)
+  const projDetectRange = isHard ? 210 : isEasy ? 130 : 165;
+  const incomingProj = gameState.projectiles.some((p) => p.owner !== ai && Math.abs(p.x - ai.x) < projDetectRange);
+  const meleeThreat = foe.state === "attack" && dist < (isHard ? 150 : 135);
   const isAerialHero = !!HERO_META[ai.id].canHover;
   if ((incomingProj || meleeThreat) && mem.reactCooldown <= 0) {
-    mem.reactCooldown = 0.52;
-    const blockChance = ai.id === "cap" ? 0.34 : ai.id === "hulk" ? 0.28 : 0.25;
+    mem.reactCooldown = diff.reactWindow;
+    const baseBlock = ai.id === "cap" ? 0.34 : ai.id === "hulk" ? 0.28 : 0.25;
+    const blockChance = Math.min(0.62, baseBlock * diff.blockMult);
+    const evadeSpan = (isAerialHero ? 0.28 : 0.14) * diff.evadeJumpMult;
     const r = Math.random();
     if (r < blockChance && ai.y >= GROUND_Y - 2) {
-      mem.blockHoldTimer = 0.28 + Math.random() * 0.14;
+      mem.blockHoldTimer = (isHard ? 0.22 : 0.28) + Math.random() * 0.14;
       res.block = true;
       return res;
     }
-    if (r < blockChance + (isAerialHero ? 0.28 : 0.14) && ai.y >= GROUND_Y - 2) {
+    if (r < Math.min(0.88, blockChance + evadeSpan) && ai.y >= GROUND_Y - 2) {
       // Jump over incoming threat / cross-up!
       res.jump = true;
       if (towardDir < 0) res.left = true;
@@ -2542,36 +2617,41 @@ function computeAiInput(ai = gameState.p2, foe = gameState.p1, dt = 1 / 60) {
     if (isAerialHero && mem.glideTimer > 0) {
       res.jumpHeld = true;
     }
-    if (isAerialHero && ai.airJumpsLeft > 0 && ai.vy > 80 && dist < 160 && Math.random() < 0.08) {
+    const airJumpChance = isEasy ? 0.02 : isHard ? 0.13 : 0.08;
+    if (isAerialHero && ai.airJumpsLeft > 0 && ai.vy > 80 && dist < 160 && Math.random() < airJumpChance) {
       res.jump = true;
     }
-    if (ai.id === "ironman" && dist > 160 && ai.cooldowns.special <= 0 && mem.actionCooldown <= 0 && Math.random() < 0.45) {
+    if (ai.id === "ironman" && dist > 160 && ai.cooldowns.special <= 0 && mem.actionCooldown <= 0 && Math.random() < (isEasy ? 0.22 : isHard ? 0.65 : 0.45)) {
       res.special = true;
-      mem.actionCooldown = 0.65;
+      mem.actionCooldown = 0.65 * diff.cdScale;
       return res;
     }
-    if (dist < 115 && ai.cooldowns.heavy <= 0 && mem.actionCooldown <= 0) {
+    if (dist < 115 && ai.cooldowns.heavy <= 0 && mem.actionCooldown <= 0 && (!isEasy || Math.random() < 0.45)) {
       res.heavy = true;
-      mem.actionCooldown = 0.52;
+      mem.actionCooldown = 0.52 * diff.cdScale;
       return res;
     }
   } else {
     // Ground spacing (also contest nearby Infinity Stone / Supply Drop!)
+    const dropMinY = isHard ? 155 : 220;
     const dropTarget =
-      itemsEnabled && gameState.items && gameState.items.length > 0 && gameState.items[0].y > 220
+      itemsEnabled && gameState.items && gameState.items.length > 0 && gameState.items[0].y > dropMinY
         ? gameState.items[0]
         : null;
-    if (dropTarget && Math.abs(dropTarget.x - ai.x) < 310 && dist > 95) {
+    if (dropTarget && Math.abs(dropTarget.x - ai.x) < diff.itemRange && (dist > 95 || isHard)) {
       if (dropTarget.x < ai.x - 14) res.left = true;
       else if (dropTarget.x > ai.x + 14) res.right = true;
-      if (dropTarget.y < GROUND_Y - 75 && Math.abs(dropTarget.x - ai.x) < 52) {
+      if (dropTarget.y < GROUND_Y - 75 && Math.abs(dropTarget.x - ai.x) < 56) {
         res.jump = true;
       }
-    } else if (dist > 130) {
-      if (towardDir < 0) res.left = true;
-      else res.right = true;
-    } else if (dist < 68 && mem.strafeTimer <= 0) {
-      mem.strafeTimer = 0.35;
+    } else if (dist > diff.hesitateDist) {
+      // Easy AI occasionally pauses approach so beginners have breathing room
+      if (!isEasy || Math.sin(gameState.timer * 3.1) > -0.35) {
+        if (towardDir < 0) res.left = true;
+        else res.right = true;
+      }
+    } else if (dist < 68 && mem.strafeTimer <= 0 && !isEasy) {
+      mem.strafeTimer = isHard ? 0.24 : 0.35;
       mem.strafeDir = -towardDir;
     }
     if (!dropTarget && mem.strafeTimer > 0) {
@@ -2580,27 +2660,38 @@ function computeAiInput(ai = gameState.p2, foe = gameState.p1, dt = 1 / 60) {
     }
   }
 
+  // Hard AI whiff/recovery punish detection: step in & strike immediately when foe whiffs into recovery!
+  const foeRecovering =
+    isHard &&
+    foe.state === "attack" &&
+    foe.currentMove &&
+    foe.moveElapsed > foe.currentMove.startup + foe.currentMove.active;
+  if (foeRecovering && mem.actionCooldown > 0.08) {
+    mem.actionCooldown = 0.04;
+  }
+
   if (mem.actionCooldown <= 0) {
     const canSpecial = ai.cooldowns.special <= 0 && (ai.id !== "cap" || ai.hasShield);
     const superRange = ai.id === "ironman" ? 410 : ai.id === "hulk" ? 310 : 300;
-    if (ai.meter >= ai.maxMeter && ai.cooldowns.super <= 0 && dist < superRange && Math.random() < 0.55) {
+    const smartSuperReady = ai.meter >= ai.maxMeter && ai.cooldowns.super <= 0 && dist < superRange && (!isHard || foe.state !== "block" || Math.random() < 0.25);
+    if (smartSuperReady && Math.random() < diff.superRoll) {
       res.superMove = true;
-      mem.actionCooldown = 0.75;
-    } else if (isAerialHero && ai.y >= GROUND_Y - 2 && dist < 165 && foe.state === "block" && Math.random() < 0.45) {
+      mem.actionCooldown = 0.75 * diff.cdScale;
+    } else if (!isEasy && isAerialHero && ai.y >= GROUND_Y - 2 && dist < 165 && foe.state === "block" && Math.random() < (isHard ? 0.68 : 0.45)) {
       res.jump = true;
       mem.glideTimer = 0.55;
-      mem.actionCooldown = 0.45;
-    } else if (dist < 118 && ai.cooldowns.light <= 0 && Math.random() < 0.65) {
+      mem.actionCooldown = 0.45 * diff.cdScale;
+    } else if (dist < 118 && ai.cooldowns.light <= 0 && Math.random() < diff.lightRoll) {
       res.light = true;
-      mem.actionCooldown = 0.44;
-    } else if (dist < 155 && ai.cooldowns.heavy <= 0 && Math.random() < 0.5) {
+      mem.actionCooldown = 0.44 * diff.cdScale;
+    } else if (dist < 155 && ai.cooldowns.heavy <= 0 && Math.random() < diff.heavyRoll) {
       res.heavy = true;
-      mem.actionCooldown = 0.62;
-    } else if (dist > 175 && canSpecial && Math.random() < 0.48) {
+      mem.actionCooldown = 0.62 * diff.cdScale;
+    } else if (dist > 175 && canSpecial && Math.random() < diff.specialRoll) {
       res.special = true;
-      mem.actionCooldown = 0.78;
+      mem.actionCooldown = 0.78 * diff.cdScale;
     } else {
-      mem.actionCooldown = 0.24;
+      mem.actionCooldown = 0.24 * diff.cdScale;
     }
   }
   return res;
@@ -3853,7 +3944,7 @@ function drawArcadeHUD() {
   ctx.fillText(p1Title, p1BarX, barY - 4);
   ctx.fillStyle = p2Meta.softAccent;
   ctx.textAlign = "right";
-  const p2Tag = aiEnabled ? "AI" : "2P";
+  const p2Tag = aiEnabled ? `AI·${AI_DIFF_META[aiDifficulty].short}` : "2P";
   const p2Title = `${p2.zhName} ${p2.name}  ${p2Tag}`;
   ctx.strokeText(p2Title, p2BarX + barW, barY - 4);
   ctx.fillText(p2Title, p2BarX + barW, barY - 4);
