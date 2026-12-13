@@ -2670,8 +2670,8 @@ function updateFighter(f, opp, input, dt) {
           if (Math.abs(opp.x - f.x) <= slamRange && opp.y >= GROUND_Y - 165) {
             f.moveHasHit = true;
             const dmg = m.empowered ? Math.round(m.damage * (m.empoweredMult || 1.2)) : m.damage;
-            // Earthquake shockwave originates from Hulk's side so overlapping doesn't bypass frontal guard
-            const shockOriginX = opp.x - opp.facing * 25;
+            // Earthquake shockwave radiates from the ground in front of defender so overlapping doesn't falsely trigger back-attack
+            const shockOriginX = opp.x + opp.facing * 25;
             applyDamage(
               f,
               opp,
