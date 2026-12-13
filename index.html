@@ -4,14 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>漫威街頭格鬥：超級英雄決戰</title>
-  <link rel="stylesheet" href="style.css?v=20261213_7" />
+  <link rel="stylesheet" href="style.css?v=20261213_8" />
 </head>
 <body>
   <div class="arcade-shell">
     <header class="arcade-header">
       <div class="title-group">
         <span id="device-badge" class="badge">NANO BANANA 3 · 智慧裝置偵測</span>
-        <h1>漫威超級英雄：港口決戰</h1>
+        <h1 id="header-stage-title">漫威超級英雄：港口決戰</h1>
       </div>
       <div class="header-controls">
         <button id="btn-menu" class="btn-arcade btn-online" title="回到模式與角色選擇">🎮 模式／選角</button>
@@ -181,7 +181,7 @@
                 <div>
                   <h4>鋼鐵人</h4>
                   <span class="hero-type">浮空砲擊型</span>
-                  <p>推進懸浮 · 反應爐超載 +18%</p>
+                  <p>推進懸浮 · 反應爐超載 +16%</p>
                 </div>
               </button>
             </div>
@@ -220,7 +220,7 @@
                 <div>
                   <h4>鋼鐵人</h4>
                   <span class="hero-type">浮空砲擊型</span>
-                  <p>推進懸浮 · 反應爐超載 +18%</p>
+                  <p>推進懸浮 · 反應爐超載 +16%</p>
                 </div>
               </button>
             </div>
@@ -228,6 +228,37 @@
         </div>
 
         <p id="mirror-hint" class="mirror-hint hidden">⚡ 同角色鏡像對戰：2P 將自動啟用異色戰衣光效以便區分！</p>
+
+        <div class="battle-options-bar">
+          <div class="opt-group">
+            <span class="opt-label">🗺️ 對戰地圖選擇</span>
+            <div class="stage-pill-row" data-stage-picker="local">
+              <button class="stage-pill active" data-stage="harbor" type="button">
+                <img src="assets/stage_bg.png" alt="港口碼頭" />
+                <span>港口碼頭</span>
+              </button>
+              <button class="stage-pill" data-stage="tower" type="button">
+                <img src="assets/stage_tower.png" alt="大廈頂樓" />
+                <span>大廈頂樓</span>
+              </button>
+              <button class="stage-pill" data-stage="helicarrier" type="button">
+                <img src="assets/stage_helicarrier.png" alt="空天母艦" />
+                <span>空天母艦</span>
+              </button>
+              <button class="stage-pill stage-pill-rand" data-stage="random" type="button">
+                <span class="rand-ico">🎲</span>
+                <span>隨機地圖</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="opt-group opt-group-items">
+            <span class="opt-label">💎 戰場空投道具（力量／時間／空間寶石・急救箱）</span>
+            <button id="btn-toggle-items-local" class="item-toggle-btn is-on" type="button" aria-pressed="true">
+              💎 隨機寶石／補給：開啟
+            </button>
+          </div>
+        </div>
 
         <div class="ready-bar">
           <span id="local-matchup-preview" class="matchup-preview">1P 蜘蛛人 VS 電腦 美國隊長</span>
@@ -302,10 +333,41 @@
             <div class="hero-info">
               <h3>鋼鐵人 IRON MAN</h3>
               <p class="hero-type">浮空砲擊型</p>
-              <p class="hero-perk">噴射二段跳與懸浮 · 反應爐防禦超載 +18% · 掌心衝擊砲／集束砲</p>
+              <p class="hero-perk">噴射二段跳與懸浮 · 反應爐防禦超載 +16% · 掌心衝擊砲／集束砲</p>
               <div class="pick-tags" id="tags-ironman"></div>
             </div>
           </button>
+        </div>
+
+        <div class="battle-options-bar">
+          <div class="opt-group">
+            <span class="opt-label">🗺️ 對戰地圖 <small id="online-opt-note" class="opt-note"></small></span>
+            <div class="stage-pill-row" data-stage-picker="online">
+              <button class="stage-pill active" data-stage="harbor" type="button">
+                <img src="assets/stage_bg.png" alt="港口碼頭" />
+                <span>港口碼頭</span>
+              </button>
+              <button class="stage-pill" data-stage="tower" type="button">
+                <img src="assets/stage_tower.png" alt="大廈頂樓" />
+                <span>大廈頂樓</span>
+              </button>
+              <button class="stage-pill" data-stage="helicarrier" type="button">
+                <img src="assets/stage_helicarrier.png" alt="空天母艦" />
+                <span>空天母艦</span>
+              </button>
+              <button class="stage-pill stage-pill-rand" data-stage="random" type="button">
+                <span class="rand-ico">🎲</span>
+                <span>隨機地圖</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="opt-group opt-group-items">
+            <span class="opt-label">💎 戰場空投道具</span>
+            <button id="btn-toggle-items-online" class="item-toggle-btn is-on" type="button" aria-pressed="true">
+              💎 隨機寶石／補給：開啟
+            </button>
+          </div>
         </div>
 
         <div class="ready-bar">
@@ -322,6 +384,6 @@
   </div>
 
   <script src="libs/peerjs.min.js"></script>
-  <script src="game.js?v=20261213_7"></script>
+  <script src="game.js?v=20261213_8"></script>
 </body>
 </html>
