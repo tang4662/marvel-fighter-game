@@ -898,18 +898,27 @@ function updateTouchSkillLabels() {
 }
 
 function renderHeroMovelistItems(heroId, keys) {
-  const m = MOVE_DATA[heroId];
+  if (!keys) {
+    if (heroId === "spidey") {
+      return [
+        "特性：二段跳滑翔 · 空中 +15% · 感應防禦反擊",
+        "招式：連拳 · 飛踢 · 蛛絲緩速 · 超必殺",
+      ];
+    }
+    return [
+      "特性：85% 強化盾防 · 擋招蓄能 +20%",
+      "招式：直拳 · 盾擊 · 迴旋飛盾 · 超必殺",
+    ];
+  }
   if (heroId === "spidey") {
     return [
-      `${keys.move} 移動　${keys.jump} 高跳（二段跳＋長按滑翔飛行）　${keys.block} 感應防禦（79% 減傷 · 擋招反擊 +15%）`,
-      `${keys.light} ${m.light.name}（${m.light.damage} 傷害 · ${m.light.cooldown}s）　${keys.heavy} ${m.heavy.name}（${m.heavy.damage} 傷害 · 空中 +15%）`,
-      `${keys.special} ${m.special.name}（${m.special.damage} 傷害 · 減速 · ${m.special.cooldown}s）　${keys.super} ${m.super.name}（${m.super.damage} 傷害 · 100% 氣力）`,
+      `${keys.move} 移動　${keys.jump} 二段跳/滑翔　${keys.block} 感應防禦(反擊)`,
+      `${keys.light} 連拳　${keys.heavy} 飛踢(空中+)　${keys.special} 蛛絲(緩速)　${keys.super} 超必殺`,
     ];
   }
   return [
-    `${keys.move} 移動　${keys.jump} 高跳（背面奇襲 +20%）　${keys.block} 舉盾防禦（85% 減傷 · 擋招蓄能 +20%）`,
-    `${keys.light} ${m.light.name}（${m.light.damage} 傷害 · ${m.light.cooldown}s）　${keys.heavy} ${m.heavy.name}（${m.heavy.damage} 傷害 · 吃盾能加成）`,
-    `${keys.special} ${m.special.name}（${m.special.damage}+5 傷害 · 迴旋飛盾 · ${m.special.cooldown}s）　${keys.super} ${m.super.name}（${m.super.damage} 傷害 · 100% 氣力）`,
+    `${keys.move} 移動　${keys.jump} 高跳　${keys.block} 舉盾防禦(蓄能)`,
+    `${keys.light} 直拳　${keys.heavy} 盾擊　${keys.special} 飛盾　${keys.super} 超必殺`,
   ];
 }
 
@@ -922,7 +931,7 @@ function updateMovelistUI() {
   const p2Id = net.active ? (net.role === "host" ? net.peerHero : net.myHero) : p2HeroOverride;
 
   const p1Keys = {
-    move: "<kbd>A</kbd> <kbd>D</kbd>",
+    move: "<kbd>A</kbd><kbd>D</kbd>",
     jump: "<kbd>W</kbd>",
     block: "<kbd>S</kbd>",
     light: "<kbd>F</kbd>",
@@ -931,43 +940,33 @@ function updateMovelistUI() {
     super: "<kbd>R</kbd>",
   };
   const p2Keys = {
-    move: "<kbd>←</kbd> <kbd>→</kbd>",
+    move: "<kbd>←</kbd><kbd>→</kbd>",
     jump: "<kbd>↑</kbd>",
     block: "<kbd>↓</kbd>",
-    light: "<kbd>J</kbd> / <kbd>1</kbd>",
-    heavy: "<kbd>K</kbd> / <kbd>2</kbd>",
-    special: "<kbd>L</kbd> / <kbd>3</kbd>",
-    super: "<kbd>U</kbd> / <kbd>0</kbd>",
+    light: "<kbd>J</kbd>/<kbd>1</kbd>",
+    heavy: "<kbd>K</kbd>/<kbd>2</kbd>",
+    special: "<kbd>L</kbd>/<kbd>3</kbd>",
+    super: "<kbd>U</kbd>/<kbd>0</kbd>",
   };
   const guestKeys = {
-    move: "<kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd>",
-    jump: "<kbd>W</kbd> / <kbd>↑</kbd>",
-    block: "<kbd>S</kbd> / <kbd>↓</kbd>",
-    light: "<kbd>F</kbd> / <kbd>J</kbd>",
-    heavy: "<kbd>G</kbd> / <kbd>K</kbd>",
-    special: "<kbd>H</kbd> / <kbd>L</kbd>",
-    super: "<kbd>R</kbd> / <kbd>U</kbd>",
-  };
-  const passiveBadges = {
-    move: "自動走位",
-    jump: "高跳／跳背",
-    block: "舉盾／防禦",
-    light: "普攻",
-    heavy: "重擊",
-    special: "必殺技",
-    super: "超必殺",
+    move: "<kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd>",
+    jump: "<kbd>W</kbd>/<kbd>↑</kbd>",
+    block: "<kbd>S</kbd>/<kbd>↓</kbd>",
+    light: "<kbd>F</kbd>/<kbd>J</kbd>",
+    heavy: "<kbd>G</kbd>/<kbd>K</kbd>",
+    special: "<kbd>H</kbd>/<kbd>L</kbd>",
+    super: "<kbd>R</kbd>/<kbd>U</kbd>",
   };
 
   // Left card: 1P
+  const isGuest = net.active && net.role === "guest";
   if (movelistP1Tag) {
-    movelistP1Tag.textContent = net.active && net.role === "guest" ? "1P 房主" : "1P 操控";
+    movelistP1Tag.textContent = isGuest ? "1P 房主" : "1P 操控";
   }
   if (movelistP1Title) {
-    movelistP1Title.textContent = net.active && net.role === "guest"
-      ? `${heroLabel[p1Id]}（${heroPerk[p1Id]} · 房主角色）`
-      : `${heroLabel[p1Id]}（${heroPerk[p1Id]} · 鍵盤左側 / 觸控手把）`;
+    movelistP1Title.textContent = `${heroLabel[p1Id]}（${heroPerk[p1Id]}）`;
   }
-  const p1Lines = renderHeroMovelistItems(p1Id, net.active && net.role === "guest" ? passiveBadges : p1Keys);
+  const p1Lines = renderHeroMovelistItems(p1Id, isGuest ? null : p1Keys);
   movelistP1List.innerHTML = p1Lines.map((line) => `<li>${line}</li>`).join("");
 
   // Right card: 2P or AI
@@ -975,29 +974,28 @@ function updateMovelistUI() {
   if (net.active) {
     if (net.role === "guest") {
       if (movelistP2Tag) movelistP2Tag.textContent = "2P 你";
-      if (movelistP2Title) movelistP2Title.textContent = `${heroLabel[p2Id]}（${heroPerk[p2Id]} · 你的操控 / 觸控手把）`;
       rightKeys = guestKeys;
     } else {
       if (movelistP2Tag) movelistP2Tag.textContent = "2P 好友";
-      if (movelistP2Title) movelistP2Title.textContent = `${heroLabel[p2Id]}（${heroPerk[p2Id]} · 好友連線角色）`;
-      rightKeys = passiveBadges;
+      rightKeys = null;
     }
   } else if (aiEnabled) {
     if (movelistP2Tag) movelistP2Tag.textContent = "電腦 AI";
-    if (movelistP2Title) movelistP2Title.textContent = `${heroLabel[p2Id]}（${heroPerk[p2Id]} · 電腦出戰技能）`;
-    rightKeys = passiveBadges;
+    rightKeys = null;
   } else {
     if (movelistP2Tag) movelistP2Tag.textContent = "2P 操控";
-    if (movelistP2Title) movelistP2Title.textContent = `${heroLabel[p2Id]}（${heroPerk[p2Id]} · 鍵盤右側）`;
     rightKeys = p2Keys;
+  }
+  if (movelistP2Title) {
+    movelistP2Title.textContent = `${heroLabel[p2Id]}（${heroPerk[p2Id]}）`;
   }
   const p2Lines = renderHeroMovelistItems(p2Id, rightKeys);
   movelistP2List.innerHTML = p2Lines.map((line) => `<li>${line}</li>`).join("");
 
   if (movelistTip) {
     const p2Who = net.active ? "2P" : (aiEnabled ? "電腦" : "2P");
-    const mirrorNote = p1Id === p2Id ? " · 鏡像對決已啟用異色戰衣區分！" : "";
-    movelistTip.innerHTML = `💡 目前對戰：<strong>1P ${heroLabel[p1Id]} VS ${p2Who} ${heroLabel[p2Id]}</strong>${mirrorNote}；停戰 2.6 秒自動回血；按 <kbd>P</kbd> / <kbd>Esc</kbd> 或「⏸ 暫停」可隨時暫停！`;
+    const mirrorNote = p1Id === p2Id ? " · 鏡像異色區分" : "";
+    movelistTip.innerHTML = `💡 <strong>1P ${heroLabel[p1Id]} VS ${p2Who} ${heroLabel[p2Id]}</strong>${mirrorNote} · 停戰 2.6 秒回血 · 跳背奇襲 +20% · 按 <kbd>P</kbd>/<kbd>Esc</kbd> 暫停`;
   }
 }
 
