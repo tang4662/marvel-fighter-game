@@ -22,72 +22,80 @@
       </div>
     </header>
 
-    <div class="stage-frame">
-      <canvas id="game-canvas" width="960" height="580"></canvas>
-      <div id="pause-overlay" class="pause-overlay hidden" role="dialog" aria-label="遊戲暫停">
-        <div class="pause-card">
-          <div class="pause-badge">PAUSED</div>
-          <h2>⏸ 遊戲暫停中</h2>
-          <p class="pause-hint">按 <kbd>P</kbd>、<kbd>Esc</kbd> 或點擊下方按鈕繼續對戰</p>
-          <div class="pause-actions">
-            <button id="btn-pause-resume" class="btn-arcade btn-primary btn-lg" type="button">▶ 繼續對戰</button>
-            <button id="btn-pause-restart" class="btn-arcade btn-lg" type="button">↻ 重新開始</button>
-            <button id="btn-pause-menu" class="btn-arcade btn-online btn-lg" type="button">🎮 模式／選角</button>
+    <section class="arena-stage-row">
+      <aside id="movelist-p1-card" class="card p1-card side-guide-card" aria-label="1P 操作說明">
+        <div class="card-head">
+          <span id="movelist-p1-tag" class="p-tag p1">1P 操控</span>
+          <h2 id="movelist-p1-title">蜘蛛人</h2>
+        </div>
+        <ul id="movelist-p1-list">
+          <li><span class="mv-keys"><kbd>A</kbd><kbd>D</kbd></span><span class="mv-desc">左右移動</span></li>
+          <li><span class="mv-keys"><kbd>W</kbd></span><span class="mv-desc">二段跳 / 滑翔</span></li>
+          <li><span class="mv-keys"><kbd>S</kbd></span><span class="mv-desc">感應防禦(反擊)</span></li>
+          <li><span class="mv-keys"><kbd>F</kbd></span><span class="mv-desc">蜘蛛連擊拳</span></li>
+          <li><span class="mv-keys"><kbd>G</kbd></span><span class="mv-desc">飛躍蜘蛛踢</span></li>
+          <li><span class="mv-keys"><kbd>H</kbd></span><span class="mv-desc">蛛絲(減速)</span></li>
+          <li><span class="mv-keys"><kbd>R</kbd></span><span class="mv-desc">超必殺(滿氣)</span></li>
+        </ul>
+      </aside>
+
+      <div class="stage-frame">
+        <canvas id="game-canvas" width="960" height="580"></canvas>
+        <div id="pause-overlay" class="pause-overlay hidden" role="dialog" aria-label="遊戲暫停">
+          <div class="pause-card">
+            <div class="pause-badge">PAUSED</div>
+            <h2>⏸ 遊戲暫停中</h2>
+            <p class="pause-hint">按 <kbd>P</kbd>、<kbd>Esc</kbd> 或點擊下方按鈕繼續對戰</p>
+            <div class="pause-actions">
+              <button id="btn-pause-resume" class="btn-arcade btn-primary btn-lg" type="button">▶ 繼續對戰</button>
+              <button id="btn-pause-restart" class="btn-arcade btn-lg" type="button">↻ 重新開始</button>
+              <button id="btn-pause-menu" class="btn-arcade btn-online btn-lg" type="button">🎮 模式／選角</button>
+            </div>
           </div>
         </div>
       </div>
-    </div>
 
-    <!-- 手機／平板虛擬操作手把（偵測觸控裝置自動顯示，亦可手動切換） -->
-    <section id="touch-controls" class="touch-controls" aria-label="虛擬遊戲手把">
-      <div class="touch-cluster touch-left">
-        <div class="dpad-row">
-          <button class="tbtn tbtn-dir" data-action="left">◀<span>左</span></button>
-          <button class="tbtn tbtn-jump" data-action="jump">▲<span>跳／飛</span></button>
-          <button class="tbtn tbtn-dir" data-action="right">▶<span>右</span></button>
+      <aside id="movelist-p2-card" class="card p2-card side-guide-card" aria-label="2P 操作說明">
+        <div class="card-head">
+          <span id="movelist-p2-tag" class="p-tag p2">2P 操控</span>
+          <h2 id="movelist-p2-title">美國隊長</h2>
         </div>
-        <div class="dpad-row">
-          <button class="tbtn tbtn-block" data-action="block">🛡 舉盾／防禦</button>
-        </div>
-      </div>
+        <ul id="movelist-p2-list">
+          <li><span class="mv-keys"><kbd>←</kbd><kbd>→</kbd></span><span class="mv-desc">左右移動</span></li>
+          <li><span class="mv-keys"><kbd>↑</kbd></span><span class="mv-desc">高跳 / 跳背</span></li>
+          <li><span class="mv-keys"><kbd>↓</kbd></span><span class="mv-desc">舉盾防禦(蓄能)</span></li>
+          <li><span class="mv-keys"><kbd>J</kbd>/<kbd>1</kbd></span><span class="mv-desc">美隊直拳</span></li>
+          <li><span class="mv-keys"><kbd>K</kbd>/<kbd>2</kbd></span><span class="mv-desc">盾牌猛擊</span></li>
+          <li><span class="mv-keys"><kbd>L</kbd>/<kbd>3</kbd></span><span class="mv-desc">迴旋飛盾</span></li>
+          <li><span class="mv-keys"><kbd>U</kbd>/<kbd>0</kbd></span><span class="mv-desc">超必殺(滿氣)</span></li>
+        </ul>
+      </aside>
 
-      <div class="touch-cluster touch-right">
-        <div class="skill-grid">
-          <button class="tbtn tbtn-light" data-action="light">連拳<span>普攻</span></button>
-          <button class="tbtn tbtn-heavy" data-action="heavy">重擊<span>飛踢／盾擊</span></button>
-          <button class="tbtn tbtn-special" data-action="special">必殺<span>蛛絲／飛盾</span></button>
-          <button class="tbtn tbtn-super" data-action="superMove">超必殺<span>100%氣力</span></button>
-        </div>
-      </div>
-    </section>
-
-    <details class="movelist-details" open>
-      <summary class="movelist-summary">📖 查看操作與技能說明（往下滑動可看 / 點擊可收合）</summary>
-      <section class="movelist-grid">
-        <div class="card p1-card">
-          <div class="card-head">
-            <span id="movelist-p1-tag" class="p-tag p1">1P 操控</span>
-            <h2 id="movelist-p1-title">蜘蛛人（機動飛行型）</h2>
+      <!-- 手機／平板虛擬操作手把（偵測觸控裝置自動顯示，亦可手動切換） -->
+      <section id="touch-controls" class="touch-controls" aria-label="虛擬遊戲手把">
+        <div class="touch-cluster touch-left">
+          <div class="dpad-row">
+            <button class="tbtn tbtn-dir" data-action="left">◀<span>左</span></button>
+            <button class="tbtn tbtn-jump" data-action="jump">▲<span>跳／飛</span></button>
+            <button class="tbtn tbtn-dir" data-action="right">▶<span>右</span></button>
           </div>
-          <ul id="movelist-p1-list">
-            <li><kbd>A</kbd><kbd>D</kbd> 移動　<kbd>W</kbd> 二段跳/滑翔　<kbd>S</kbd> 感應防禦(反擊)</li>
-            <li><kbd>F</kbd> 連拳　<kbd>G</kbd> 飛踢(空中+)　<kbd>H</kbd> 蛛絲(緩速)　<kbd>R</kbd> 超必殺</li>
-          </ul>
+          <div class="dpad-row">
+            <button class="tbtn tbtn-block" data-action="block">🛡 舉盾／防禦</button>
+          </div>
         </div>
 
-        <div class="card p2-card">
-          <div class="card-head">
-            <span id="movelist-p2-tag" class="p-tag p2">2P 操控</span>
-            <h2 id="movelist-p2-title">美國隊長（盾牌防禦型）</h2>
+        <div class="touch-cluster touch-right">
+          <div class="skill-grid">
+            <button class="tbtn tbtn-light" data-action="light">連拳<span>普攻</span></button>
+            <button class="tbtn tbtn-heavy" data-action="heavy">重擊<span>飛踢／盾擊</span></button>
+            <button class="tbtn tbtn-special" data-action="special">必殺<span>蛛絲／飛盾</span></button>
+            <button class="tbtn tbtn-super" data-action="superMove">超必殺<span>100%氣力</span></button>
           </div>
-          <ul id="movelist-p2-list">
-            <li><kbd>←</kbd><kbd>→</kbd> 移動　<kbd>↑</kbd> 高跳　<kbd>↓</kbd> 舉盾防禦(蓄能)</li>
-            <li><kbd>J</kbd>/<kbd>1</kbd> 直拳　<kbd>K</kbd>/<kbd>2</kbd> 盾擊　<kbd>L</kbd>/<kbd>3</kbd> 飛盾　<kbd>U</kbd>/<kbd>0</kbd> 超必殺</li>
-          </ul>
         </div>
       </section>
-      <p id="movelist-tip" class="tip-bar">💡 停戰 2.6 秒回血 · 跳背奇襲 +20% · 按 <kbd>P</kbd> / <kbd>Esc</kbd> 暫停</p>
-    </details>
+    </section>
+
+    <p id="movelist-tip" class="tip-bar">💡 停戰 2.6 秒回血 · 跳背奇襲 +20% · 按 <kbd>P</kbd> / <kbd>Esc</kbd> 暫停</p>
   </div>
 
   <!-- ========================================================================

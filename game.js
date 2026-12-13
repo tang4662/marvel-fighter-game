@@ -901,31 +901,41 @@ function renderHeroMovelistItems(heroId, keys) {
   if (!keys) {
     if (heroId === "spidey") {
       return [
-        "特性：二段跳滑翔 · 空中 +15% · 感應防禦反擊",
-        "招式：連拳 · 飛踢 · 蛛絲緩速 · 超必殺",
+        '<li class="mv-passive">⚡ <strong>特性：</strong>二段跳滑翔 · 空中 +15% · 感應防禦反擊</li>',
+        '<li class="mv-passive">🎯 <strong>招式：</strong>連拳 · 飛踢 · 蛛絲減速 · 超必殺</li>',
       ];
     }
     return [
-      "特性：85% 強化盾防 · 擋招蓄能 +20%",
-      "招式：直拳 · 盾擊 · 迴旋飛盾 · 超必殺",
+      '<li class="mv-passive">🛡 <strong>特性：</strong>85% 強化盾防 · 擋招蓄能 +20%</li>',
+      '<li class="mv-passive">🎯 <strong>招式：</strong>直拳 · 盾擊 · 迴旋飛盾 · 超必殺</li>',
     ];
   }
+  const row = (k, d) => `<li><span class="mv-keys">${k}</span><span class="mv-desc">${d}</span></li>`;
   if (heroId === "spidey") {
     return [
-      `${keys.move} 移動　${keys.jump} 二段跳/滑翔　${keys.block} 感應防禦(反擊)`,
-      `${keys.light} 連拳　${keys.heavy} 飛踢(空中+)　${keys.special} 蛛絲(緩速)　${keys.super} 超必殺`,
+      row(keys.move, "左右移動"),
+      row(keys.jump, "二段跳 / 滑翔"),
+      row(keys.block, "感應防禦(反擊)"),
+      row(keys.light, "蜘蛛連擊拳"),
+      row(keys.heavy, "飛踢(空中+)"),
+      row(keys.special, "蛛絲(減速)"),
+      row(keys.super, "超必殺(滿氣)"),
     ];
   }
   return [
-    `${keys.move} 移動　${keys.jump} 高跳　${keys.block} 舉盾防禦(蓄能)`,
-    `${keys.light} 直拳　${keys.heavy} 盾擊　${keys.special} 飛盾　${keys.super} 超必殺`,
+    row(keys.move, "左右移動"),
+    row(keys.jump, "高跳 / 跳背"),
+    row(keys.block, "舉盾防禦(蓄能)"),
+    row(keys.light, "美隊直拳"),
+    row(keys.heavy, "盾牌猛擊"),
+    row(keys.special, "迴旋飛盾"),
+    row(keys.super, "超必殺(滿氣)"),
   ];
 }
 
 function updateMovelistUI() {
   if (!movelistP1List || !movelistP2List) return;
   const heroLabel = { spidey: "蜘蛛人", cap: "美國隊長" };
-  const heroPerk = { spidey: "機動飛行型", cap: "盾牌防禦型" };
 
   const p1Id = net.active ? (net.role === "host" ? net.myHero : net.peerHero) : p1Hero;
   const p2Id = net.active ? (net.role === "host" ? net.peerHero : net.myHero) : p2HeroOverride;
@@ -964,10 +974,9 @@ function updateMovelistUI() {
     movelistP1Tag.textContent = isGuest ? "1P 房主" : "1P 操控";
   }
   if (movelistP1Title) {
-    movelistP1Title.textContent = `${heroLabel[p1Id]}（${heroPerk[p1Id]}）`;
+    movelistP1Title.textContent = heroLabel[p1Id];
   }
-  const p1Lines = renderHeroMovelistItems(p1Id, isGuest ? null : p1Keys);
-  movelistP1List.innerHTML = p1Lines.map((line) => `<li>${line}</li>`).join("");
+  movelistP1List.innerHTML = renderHeroMovelistItems(p1Id, isGuest ? null : p1Keys).join("");
 
   // Right card: 2P or AI
   let rightKeys = p2Keys;
@@ -987,10 +996,9 @@ function updateMovelistUI() {
     rightKeys = p2Keys;
   }
   if (movelistP2Title) {
-    movelistP2Title.textContent = `${heroLabel[p2Id]}（${heroPerk[p2Id]}）`;
+    movelistP2Title.textContent = heroLabel[p2Id];
   }
-  const p2Lines = renderHeroMovelistItems(p2Id, rightKeys);
-  movelistP2List.innerHTML = p2Lines.map((line) => `<li>${line}</li>`).join("");
+  movelistP2List.innerHTML = renderHeroMovelistItems(p2Id, rightKeys).join("");
 
   if (movelistTip) {
     const p2Who = net.active ? "2P" : (aiEnabled ? "電腦" : "2P");
@@ -3174,8 +3182,6 @@ function loop(ts) {
 
 loadAssets(() => {
   applyDeviceLayout();
-  const det = document.querySelector(".movelist-details");
-  if (det) det.setAttribute("open", "");
   updateTouchSkillLabels();
   if (new URLSearchParams(window.location.search).get("autostart") === "1") {
     showPregameScreen("none");
