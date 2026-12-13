@@ -607,9 +607,9 @@ body.device-phone .arena-stage-row .p2-card {
   white-space: nowrap;
 }
 
-@media (min-width: 1100px) {
+@media (min-width: 900px) {
   body:not(.device-phone) .arena-stage-row {
-    grid-template-columns: 210px minmax(0, 1fr) 210px;
+    grid-template-columns: clamp(168px, 16vw, 215px) minmax(0, 1fr) clamp(168px, 16vw, 215px);
     gap: 12px;
     align-items: stretch;
   }
