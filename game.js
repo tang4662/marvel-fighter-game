@@ -114,8 +114,8 @@ const HERO_META = {
     softAccent: "#86efac",
     flashColor: "#22c55e",
     mirrorFilter: "hue-rotate(48deg) saturate(1.18)",
-    maxHp: 205,
-    speed: 256,
+    maxHp: 204,
+    speed: 254,
     jumpForce: -805,
     maxAirJumps: 0,
     canHover: false,
@@ -747,6 +747,8 @@ function buildSnapshot() {
     spiderSenseTimer: Math.round((f.spiderSenseTimer || 0) * 100) / 100,
     rageTimer: Math.round((f.rageTimer || 0) * 100) / 100,
     arcChargeTimer: Math.round((f.arcChargeTimer || 0) * 100) / 100,
+    slamWaveTimer: Math.round((f.slamWaveTimer || 0) * 100) / 100,
+    slamWaveX: Math.round(f.slamWaveX || f.x),
     slowTimer: Math.round(f.slowTimer * 100) / 100,
     isRegening: f.isRegening,
     isGliding: f.isGliding,
@@ -817,6 +819,8 @@ function applySnapshotFromHost(snap) {
     target.spiderSenseTimer = src.spiderSenseTimer || 0;
     target.rageTimer = src.rageTimer || 0;
     target.arcChargeTimer = src.arcChargeTimer || 0;
+    target.slamWaveTimer = src.slamWaveTimer || 0;
+    target.slamWaveX = src.slamWaveX ?? target.x;
     target.slowTimer = src.slowTimer;
     target.isRegening = src.isRegening;
     target.isGliding = src.isGliding;
@@ -1065,8 +1069,8 @@ const MOVELIST_SPECS = {
   },
   hulk: {
     passive: [
-      '<li class="mv-passive">💥 <strong>特性：</strong>205 高血量 · 擋招／低血觸發伽瑪狂怒</li>',
-      '<li class="mv-passive">🎯 <strong>招式：</strong>重拳 · 浩克猛砸 · 雷霆衝擊波 · 超必殺</li>',
+      '<li class="mv-passive">💥 <strong>特性：</strong>204 高血量 · 擋招／低血觸發伽瑪狂怒</li>',
+      '<li class="mv-passive">🎯 <strong>招式：</strong>重拳 · 浩克猛砸 · 雷霆衝擊波 · 震地超必殺</li>',
     ],
     jump: "高跳 / 跳背",
     block: "剛體防禦(狂怒)",
@@ -1617,7 +1621,7 @@ const MOVE_DATA = {
       key: "G",
       shortName: "猛砸",
       name: "浩克猛砸",
-      cooldown: 1.50,
+      cooldown: 1.46,
       startup: 0.14,
       active: 0.25,
       recovery: 0.22,
@@ -1653,16 +1657,18 @@ const MOVE_DATA = {
     super: {
       key: "R",
       shortName: "超必殺",
-      name: "伽瑪毀滅暴走",
+      name: "伽瑪震地猛砸",
       cooldown: 1.00,
-      startup: 0.16,
-      active: 0.40,
+      startup: 0.12,
+      active: 0.72,
       recovery: 0.22,
       damage: 34,
-      knockbackX: 550,
-      knockbackY: -345,
-      range: 144,
-      dashVx: 640,
+      knockbackX: 460,
+      knockbackY: -430,
+      range: 225,
+      dashVx: 210,
+      jumpVy: -720,
+      groundSlam: true,
       pose: "hulk_smash",
       heavy: true,
       isSuper: true,
@@ -1782,8 +1788,12 @@ function createFighter(id, x, facing) {
     hasShield: true, // Cap temporarily loses shield while it flies
     shieldChargedTimer: 0, // Cap passive: blocking empowers next shield attack +20%
     spiderSenseTimer: 0, // Spidey passive: blocking empowers next attack +15%
-    rageTimer: 0, // Hulk passive: blocking empowers next heavy/special +18%
+    rageTimer: 0, // Hulk passive: blocking empowers next heavy/special +16%
     arcChargeTimer: 0, // Iron Man passive: blocking empowers next energy attack +18%
+    slamWaveTimer: 0,
+    slamWaveX: x,
+    slamLanded: false,
+    slamLandTime: 0,
     slowTimer: 0,
     combatIdleTimer: 0,
     isRegening: false,
@@ -2078,6 +2088,10 @@ function applyDamage(
     sfx.ko();
     spawnSparks(hitX, hitY, "#ef4444", 32, 460);
     endRound(attacker === gameState.p1 ? "p1" : "p2");
+  } else if (defender.state === "attack" && defender.currentMove && defender.currentMove.groundSlam && defender.moveElapsed < 0.22) {
+    // Brief startup leap armor (can still be anti-aired during descent!)
+    if (isHeavy) sfx.heavyHit();
+    else sfx.punch();
   } else {
     defender.state = "hit";
     defender.stateTimer = isHeavy ? 0.32 : 0.21;
@@ -2197,8 +2211,12 @@ function startMove(fighter, moveKey) {
   fighter.moveElapsed = 0;
   fighter.moveHasHit = false;
   fighter.isGliding = false;
+  fighter.slamLanded = false;
+  fighter.slamLandTime = 0;
 
-  if (move.jumpVy && fighter.y >= GROUND_Y - 2) {
+  if (move.groundSlam) {
+    fighter.vy = fighter.y >= GROUND_Y - 2 ? (move.jumpVy || -760) : Math.min(fighter.vy, -460);
+  } else if (move.jumpVy && fighter.y >= GROUND_Y - 2) {
     fighter.vy = move.jumpVy;
   }
 }
@@ -2368,7 +2386,7 @@ function computeAiInput(ai = gameState.p2, foe = gameState.p1, dt = 1 / 60) {
 
   if (mem.actionCooldown <= 0) {
     const canSpecial = ai.cooldowns.special <= 0 && (ai.id !== "cap" || ai.hasShield);
-    const superRange = ai.id === "ironman" ? 410 : 300;
+    const superRange = ai.id === "ironman" ? 410 : ai.id === "hulk" ? 310 : 300;
     if (ai.meter >= ai.maxMeter && ai.cooldowns.super <= 0 && dist < superRange && Math.random() < 0.55) {
       res.superMove = true;
       mem.actionCooldown = 0.75;
@@ -2412,6 +2430,7 @@ function updateFighter(f, opp, input, dt) {
   if (f.spiderSenseTimer > 0) f.spiderSenseTimer = Math.max(0, f.spiderSenseTimer - dt);
   if (f.rageTimer > 0) f.rageTimer = Math.max(0, f.rageTimer - dt);
   if (f.arcChargeTimer > 0) f.arcChargeTimer = Math.max(0, f.arcChargeTimer - dt);
+  if (f.slamWaveTimer > 0) f.slamWaveTimer = Math.max(0, f.slamWaveTimer - dt);
   if (f.turnCooldown > 0) f.turnCooldown = Math.max(0, f.turnCooldown - dt);
   if (f.comboTimer > 0) {
     f.comboTimer -= dt;
@@ -2497,8 +2516,22 @@ function updateFighter(f, opp, input, dt) {
     const m = f.currentMove;
     f.moveElapsed += dt;
 
-    // Dash velocity during active frames
-    if (m.dashVx && f.moveElapsed >= m.startup && f.moveElapsed <= m.startup + m.active) {
+    // Dash velocity / Leap-and-Slam motion during active frames
+    if (m.groundSlam) {
+      if (!f.slamLanded && f.moveElapsed < 0.36) {
+        f.vx = f.facing * (m.dashVx || 290) * speedMult;
+      } else if (!f.slamLanded && f.y < GROUND_Y - 2) {
+        f.vx = f.facing * (m.dashVx || 290) * 0.45 * speedMult;
+      } else {
+        f.vx *= 0.72;
+      }
+      if (!f.slamLanded && f.moveElapsed >= 0.22 && f.y < GROUND_Y - 1) {
+        f.vy += 3000 * dt;
+      }
+      if (!f.slamLanded && Math.random() < 0.7) {
+        f.afterimages.push({ x: f.x, y: f.y, facing: f.facing, pose: m.pose, alpha: 0.55 });
+      }
+    } else if (m.dashVx && f.moveElapsed >= m.startup && f.moveElapsed <= m.startup + m.active) {
       f.vx = f.facing * m.dashVx * speedMult;
       if (m.isSuper && Math.random() < 0.7) {
         f.afterimages.push({ x: f.x, y: f.y, facing: f.facing, pose: m.pose, alpha: 0.55 });
@@ -2577,8 +2610,8 @@ function updateFighter(f, opp, input, dt) {
       }
     }
 
-    // Melee / Unibeam hit detection during active window (supports aerial & long beam attacks!)
-    if (!m.projectile && !f.moveHasHit && f.moveElapsed >= m.startup && f.moveElapsed <= m.startup + m.active) {
+    // Melee / Unibeam hit detection during active window (skip melee-midair check for groundSlam; handled on landing)
+    if (!m.projectile && !m.groundSlam && !f.moveHasHit && f.moveElapsed >= m.startup && f.moveElapsed <= m.startup + m.active) {
       let inRange = false;
       if (m.beamWidth) {
         const forwardDx = (opp.x - f.x) * f.facing;
@@ -2617,9 +2650,51 @@ function updateFighter(f, opp, input, dt) {
       f.y = GROUND_Y;
       f.vy = 0;
       f.airJumpsLeft = f.maxAirJumps;
+
+      // Hulk Leap Ground-Slam Impact!
+      if (m.groundSlam && !f.slamLanded && f.moveElapsed >= 0.18) {
+        f.slamLanded = true;
+        f.slamLandTime = f.moveElapsed;
+        f.vx = 0;
+        f.slamWaveTimer = 0.48;
+        f.slamWaveX = f.x;
+        gameState.shake = 22;
+        gameState.flashAlpha = 0.42;
+        gameState.flashColor = "#22c55e";
+        sfx.hulkSmash();
+        sfx.thunderclap();
+        spawnSparks(f.x, GROUND_Y - 10, "#4ade80", 28, 430);
+        spawnSparks(f.x, GROUND_Y - 6, "#fde047", 14, 340);
+        if (!f.moveHasHit && opp.alive) {
+          const slamRange = m.range || 205;
+          if (Math.abs(opp.x - f.x) <= slamRange && opp.y >= GROUND_Y - 165) {
+            f.moveHasHit = true;
+            const dmg = m.empowered ? Math.round(m.damage * (m.empoweredMult || 1.2)) : m.damage;
+            // Earthquake shockwave originates from Hulk's side so overlapping doesn't bypass frontal guard
+            const shockOriginX = opp.x - opp.facing * 25;
+            applyDamage(
+              f,
+              opp,
+              dmg,
+              m.knockbackX,
+              m.knockbackY,
+              shockOriginX,
+              GROUND_Y - 55,
+              true,
+              null,
+              f.currentMoveKey,
+              false
+            );
+          }
+        }
+      }
     }
 
-    if (f.moveElapsed >= m.startup + m.active + m.recovery) {
+    const slamDone = m.groundSlam
+      ? (f.slamLanded && f.moveElapsed - f.slamLandTime >= m.recovery) || (!f.slamLanded && f.moveElapsed >= 1.5)
+      : f.moveElapsed >= m.startup + m.active + m.recovery;
+
+    if (slamDone) {
       f.state = "idle";
       f.currentMove = null;
       f.currentMoveKey = null;
@@ -3027,6 +3102,42 @@ function drawFighter(f, timeSec) {
   const baseIdleH = baseIdleImg ? baseIdleImg.height : 340;
   const targetScale = (meta.displayH || 192) / (baseIdleH || 340);
 
+  // Hulk Ground-Slam Earthquake Shockwave Ring + Floor Cracks!
+  if (f.slamWaveTimer > 0) {
+    const t = 1 - f.slamWaveTimer / 0.48;
+    const radius = 78 + t * 230;
+    const alpha = Math.max(0, 1 - t * 0.92);
+    const sx = f.slamWaveX || f.x;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = "#4ade80";
+    ctx.lineWidth = 7 * (1 - t * 0.45);
+    ctx.shadowColor = "#22c55e";
+    ctx.shadowBlur = 18;
+    ctx.beginPath();
+    ctx.ellipse(sx, GROUND_Y + 2, radius, 22 + t * 12, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#fde047";
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.ellipse(sx, GROUND_Y + 2, radius * 0.74, 15, 0, Math.PI, Math.PI * 2);
+    ctx.stroke();
+
+    // Jagged seismic floor cracks & rising shockwave spikes radiating left & right
+    ctx.strokeStyle = "#86efac";
+    ctx.lineWidth = 3.5;
+    for (const dir of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(sx + dir * 18, GROUND_Y + 2);
+      ctx.lineTo(sx + dir * (radius * 0.45), GROUND_Y - 18);
+      ctx.lineTo(sx + dir * (radius * 0.72), GROUND_Y + 5);
+      ctx.lineTo(sx + dir * radius, GROUND_Y - 14);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   // Ground shadow
   const airRatio = Math.max(0.35, 1 - (GROUND_Y - f.y) / 360);
   ctx.save();
@@ -3403,7 +3514,7 @@ function drawArcadeHUD() {
       if (fighter.hp <= fighter.maxHp * 0.4) {
         return { text: "伽瑪暴走 +12%", color: "#4ade80" };
       }
-      return { text: "狂暴重裝 205HP", color: "#86efac" };
+      return { text: "狂暴重裝 204HP", color: "#86efac" };
     }
     if (fighter.id === "ironman") {
       if (fighter.arcChargeTimer > 0) {
