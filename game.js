@@ -93,7 +93,7 @@ const HERO_META = {
     flashColor: "#3b82f6",
     mirrorFilter: "hue-rotate(28deg) saturate(1.1)",
     maxHp: 180,
-    speed: 282,
+    speed: 285,
     jumpForce: -830,
     maxAirJumps: 0,
     canHover: false,
@@ -114,8 +114,8 @@ const HERO_META = {
     softAccent: "#86efac",
     flashColor: "#22c55e",
     mirrorFilter: "hue-rotate(48deg) saturate(1.18)",
-    maxHp: 204,
-    speed: 254,
+    maxHp: 210,
+    speed: 256,
     jumpForce: -805,
     maxAirJumps: 0,
     canHover: false,
@@ -136,8 +136,8 @@ const HERO_META = {
     softAccent: "#fde047",
     flashColor: "#38bdf8",
     mirrorFilter: "hue-rotate(192deg) saturate(1.18)",
-    maxHp: 182,
-    speed: 320,
+    maxHp: 181,
+    speed: 316,
     jumpForce: -855,
     maxAirJumps: 1,
     canHover: true,
@@ -1069,7 +1069,7 @@ const MOVELIST_SPECS = {
   },
   hulk: {
     passive: [
-      '<li class="mv-passive">💥 <strong>特性：</strong>204 高血量 · 擋招／低血觸發伽瑪狂怒</li>',
+      '<li class="mv-passive">💥 <strong>特性：</strong>210 高血量 · 擋招／低血觸發伽瑪狂怒</li>',
       '<li class="mv-passive">🎯 <strong>招式：</strong>重拳 · 浩克猛砸 · 雷霆衝擊波 · 震地超必殺</li>',
     ],
     jump: "高跳 / 跳背",
@@ -1473,8 +1473,8 @@ const MOVE_DATA = {
       key: "G",
       shortName: "飛踢",
       name: "飛躍蜘蛛踢",
-      cooldown: 1.24,
-      startup: 0.11,
+      cooldown: 1.30,
+      startup: 0.12,
       active: 0.24,
       recovery: 0.19,
       damage: 17,
@@ -1546,7 +1546,7 @@ const MOVE_DATA = {
       key: "K",
       shortName: "盾擊",
       name: "盾牌猛擊",
-      cooldown: 1.30,
+      cooldown: 1.32,
       startup: 0.12,
       active: 0.24,
       recovery: 0.20,
@@ -1621,7 +1621,7 @@ const MOVE_DATA = {
       key: "G",
       shortName: "猛砸",
       name: "浩克猛砸",
-      cooldown: 1.46,
+      cooldown: 1.42,
       startup: 0.14,
       active: 0.25,
       recovery: 0.22,
@@ -1681,15 +1681,15 @@ const MOVE_DATA = {
       key: "F",
       shortName: "直拳",
       name: "動力直拳",
-      cooldown: 0.45,
+      cooldown: 0.46,
       startup: 0.06,
       active: 0.14,
       recovery: 0.13,
-      damage: 12,
+      damage: 11,
       knockbackX: 195,
       knockbackY: -90,
-      range: 116,
-      dashVx: 245,
+      range: 114,
+      dashVx: 240,
       meterGain: 15,
       pose: "ironman_punch",
       heavy: false,
@@ -1699,15 +1699,15 @@ const MOVE_DATA = {
       key: "G",
       shortName: "衝撞",
       name: "噴射衝撞",
-      cooldown: 1.24,
-      startup: 0.10,
+      cooldown: 1.28,
+      startup: 0.11,
       active: 0.24,
-      recovery: 0.18,
-      damage: 18,
+      recovery: 0.19,
+      damage: 17,
       knockbackX: 380,
       knockbackY: -210,
-      range: 128,
-      dashVx: 430,
+      range: 126,
+      dashVx: 420,
       jumpVy: -250,
       meterGain: 20,
       pose: "ironman_punch",
@@ -1719,14 +1719,14 @@ const MOVE_DATA = {
       key: "H",
       shortName: "掌砲",
       name: "掌心衝擊砲",
-      cooldown: 2.10,
-      startup: 0.10,
+      cooldown: 2.38,
+      startup: 0.12,
       active: 0.12,
-      recovery: 0.19,
-      damage: 17,
-      knockbackX: 270,
-      knockbackY: -120,
-      meterGain: 19,
+      recovery: 0.20,
+      damage: 16,
+      knockbackX: 265,
+      knockbackY: -115,
+      meterGain: 18,
       pose: "ironman_blast",
       projectile: "repulsor",
       usesArcPower: true,
@@ -1737,14 +1737,14 @@ const MOVE_DATA = {
       shortName: "超必殺",
       name: "胸口電弧集束砲",
       cooldown: 1.00,
-      startup: 0.11,
-      active: 0.40,
+      startup: 0.13,
+      active: 0.39,
       recovery: 0.21,
-      damage: 36,
+      damage: 34,
       knockbackX: 520,
       knockbackY: -310,
-      range: 430,
-      beamWidth: 430,
+      range: 400,
+      beamWidth: 400,
       dashVx: 140,
       pose: "ironman_blast",
       heavy: true,
@@ -2029,9 +2029,9 @@ function applyDamage(
       sparkColor = "#4ade80";
       spawnCallout("伽瑪狂怒！反擊 +16%", defender.x, defender.y - 180, "#4ade80", 0.92);
     } else if (ironGuard) {
-      defender.arcChargeTimer = 3.0;
+      defender.arcChargeTimer = 2.6;
       sparkColor = "#38bdf8";
-      spawnCallout("反應爐超載 +18%", defender.x, defender.y - 180, "#38bdf8", 0.92);
+      spawnCallout("反應爐超載 +16%", defender.x, defender.y - 180, "#38bdf8", 0.92);
     } else {
       spawnCallout("GUARD!", defender.x, defender.y - 165, "#93c5fd", 0.9);
     }
@@ -2171,7 +2171,7 @@ function startMove(fighter, moveKey) {
     fighter.rageTimer = 0;
   } else if (fighter.id === "ironman" && move.usesArcPower && fighter.arcChargeTimer > 0) {
     empowered = true;
-    empoweredMult = 1.18;
+    empoweredMult = 1.16;
     fighter.arcChargeTimer = 0;
   }
 
@@ -3514,11 +3514,11 @@ function drawArcadeHUD() {
       if (fighter.hp <= fighter.maxHp * 0.4) {
         return { text: "伽瑪暴走 +12%", color: "#4ade80" };
       }
-      return { text: "狂暴重裝 204HP", color: "#86efac" };
+      return { text: "狂暴重裝 210HP", color: "#86efac" };
     }
     if (fighter.id === "ironman") {
       if (fighter.arcChargeTimer > 0) {
-        return { text: "反應爐超載 +18%", color: "#fde047" };
+        return { text: "反應爐超載 +16%", color: "#fde047" };
       }
       const text = fighter.isGliding
         ? "噴射懸浮中"
