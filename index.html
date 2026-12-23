@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261224_4" />
+  <link rel="stylesheet" href="style.css?v=20261224_5" />
 </head>
 <body>
   <div class="arcade-shell">
@@ -38,6 +38,7 @@
           <li><span class="mv-keys"><kbd>F</kbd></span><span class="mv-desc">蜘蛛連擊拳</span></li>
           <li><span class="mv-keys"><kbd>G</kbd></span><span class="mv-desc">飛躍蜘蛛踢</span></li>
           <li><span class="mv-keys"><kbd>H</kbd></span><span class="mv-desc">蛛絲(減速)</span></li>
+          <li><span class="mv-keys"><kbd>T</kbd></span><span class="mv-desc">破防投技(掙脫)</span></li>
           <li><span class="mv-keys"><kbd>R</kbd></span><span class="mv-desc">超必殺(滿氣)</span></li>
         </ul>
       </aside>
@@ -56,6 +57,66 @@
             </div>
           </div>
         </div>
+
+        <!-- 比賽結算畫面（功能 3） -->
+        <div id="result-overlay" class="result-overlay hidden" role="dialog" aria-label="比賽結算">
+          <div class="result-card">
+            <div class="result-head">
+              <span class="result-kicker">MATCH RESULT</span>
+              <h2 id="result-winner-title">🏆 1P 蜘蛛人 獲勝！</h2>
+              <div class="result-meta-row">
+                <span id="result-score-pill" class="result-pill result-score">比數 2 : 0</span>
+                <span id="result-time-pill" class="result-pill">⏱ 比賽時間 00:00</span>
+                <span id="result-stage-pill" class="result-pill">📍 港口碼頭</span>
+              </div>
+            </div>
+
+            <div class="result-stats-grid">
+              <div id="result-card-p1" class="result-player-card result-p1">
+                <div class="result-player-head">
+                  <img id="result-p1-portrait" src="assets/portrait_spidey.png" alt="1P" />
+                  <div>
+                    <span class="vs-side-tag p1">1P</span>
+                    <h3 id="result-p1-name">蜘蛛人</h3>
+                  </div>
+                </div>
+                <div class="result-metric-row">
+                  <span>最高連段</span>
+                  <strong id="result-p1-max-combo">0 HITS</strong>
+                </div>
+                <div class="result-metric-row">
+                  <span>總傷害</span>
+                  <strong id="result-p1-total-dmg">0</strong>
+                </div>
+              </div>
+
+              <div id="result-card-p2" class="result-player-card result-p2">
+                <div class="result-player-head">
+                  <img id="result-p2-portrait" src="assets/portrait_cap.png" alt="2P" />
+                  <div>
+                    <span id="result-p2-tag" class="vs-side-tag p2">2P</span>
+                    <h3 id="result-p2-name">美國隊長</h3>
+                  </div>
+                </div>
+                <div class="result-metric-row">
+                  <span>最高連段</span>
+                  <strong id="result-p2-max-combo">0 HITS</strong>
+                </div>
+                <div class="result-metric-row">
+                  <span>總傷害</span>
+                  <strong id="result-p2-total-dmg">0</strong>
+                </div>
+              </div>
+            </div>
+
+            <p id="result-rematch-status" class="result-rematch-status hidden">連線再戰確認：1P 等待中 · 2P 等待中</p>
+
+            <div class="result-actions">
+              <button id="btn-result-rematch" class="btn-arcade btn-primary btn-lg btn-fight-go" type="button">⚔️ 再戰一場</button>
+              <button id="btn-result-menu" class="btn-arcade btn-online btn-lg" type="button">🎮 回主選單</button>
+            </div>
+          </div>
+        </div>
       </div>
 
       <aside id="movelist-p2-card" class="card p2-card side-guide-card" aria-label="2P 操作說明">
@@ -70,6 +131,7 @@
           <li><span class="mv-keys"><kbd>J</kbd>/<kbd>1</kbd></span><span class="mv-desc">美隊直拳</span></li>
           <li><span class="mv-keys"><kbd>K</kbd>/<kbd>2</kbd></span><span class="mv-desc">盾牌猛擊</span></li>
           <li><span class="mv-keys"><kbd>L</kbd>/<kbd>3</kbd></span><span class="mv-desc">迴旋飛盾</span></li>
+          <li><span class="mv-keys"><kbd>I</kbd>/<kbd>4</kbd></span><span class="mv-desc">破防投技(掙脫)</span></li>
           <li><span class="mv-keys"><kbd>U</kbd>/<kbd>0</kbd></span><span class="mv-desc">超必殺(滿氣)</span></li>
         </ul>
       </aside>
@@ -82,8 +144,9 @@
             <button class="tbtn tbtn-jump" data-action="jump">▲<span>跳／飛</span></button>
             <button class="tbtn tbtn-dir" data-action="right">▶<span>右</span></button>
           </div>
-          <div class="dpad-row">
+          <div class="dpad-row dpad-row-duo">
             <button class="tbtn tbtn-block" data-action="block">🛡 舉盾／防禦</button>
+            <button class="tbtn tbtn-throw" data-action="throwMove">🤼 投技<span>破防／掙脫</span></button>
           </div>
         </div>
 
@@ -495,6 +558,6 @@
   </div>
 
   <script src="libs/peerjs.min.js"></script>
-  <script src="game.js?v=20261224_4"></script>
+  <script src="game.js?v=20261224_5"></script>
 </body>
 </html>

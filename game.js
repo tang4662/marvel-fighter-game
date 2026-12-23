@@ -4,12 +4,60 @@
 const canvas = document.getElementById("game-canvas");
 const ctx = canvas.getContext("2d");
 
-const W = canvas.width;   // 960
+const W = canvas.width;   // 1240
 const H = canvas.height;  // 580
 const GROUND_Y = 516;
 const GRAVITY = 1750;
 const STAGE_LEFT = 55;
 const STAGE_RIGHT = W - 55;
+
+// ============================================================================
+// Combat Balance & Feel Config (集中參數設定區，方便隨時微調)
+// ============================================================================
+const COMBAT_CONFIG = {
+  // 命中停頓時間（秒）：輕攻擊 50ms、重攻擊與大招 120ms
+  hitstop: {
+    light: 0.05,
+    heavy: 0.12,
+    super: 0.12,
+    superFreeze: 0.10,
+    block: 0.04,
+    ko: 0.16,
+  },
+  // 命中畫面震動強度（px）：僅重攻擊、大招與 KO 震動
+  shake: {
+    light: 0,
+    heavy: 12,
+    super: 18,
+    ko: 18,
+    decayRate: 42,
+  },
+  // 連段系統：2 連以上顯示連段數與連段總傷害，中斷後歸零
+  combo: {
+    timeout: 1.45,
+    minDisplay: 2,
+    popDuration: 0.18,
+  },
+  // 破防投技系統：近距離發動、破防、揮空硬直、短時間按投技掙脫、不可投空中／倒地
+  throw: {
+    range: 125,          // 近距離判定範圍（px）
+    damage: 18,          // 投技傷害（無視防禦）
+    cooldown: 0.95,      // 投技冷卻（秒）
+    techWindow: 0.20,    // 被投方按投技鍵掙脫的反應視窗（秒，200ms）
+    whiffRecovery: 0.56, // 揮空硬直時間（秒），讓對手能反擊
+    postRecovery: 0.16,  // 投技完成後收招時間（秒）
+    techRecovery: 0.22,  // 掙脫彈開硬直（秒）
+    techPushVx: 260,     // 掙脫彈開速度
+    knockbackX: 350,     // 摔飛水平速度
+    knockbackY: -410,    // 摔飛垂直速度
+    meterGain: 12,       // 投技命中獲得氣力
+    aiChance: {
+      easy:   { base: 0.08, vsBlock: 0.18, tech: 0.15 },
+      normal: { base: 0.18, vsBlock: 0.44, tech: 0.35 },
+      hard:   { base: 0.28, vsBlock: 0.70, tech: 0.58 },
+    },
+  },
+};
 
 // UI Buttons & Pre-Game Modals
 const btnMenu = document.getElementById("btn-menu");
@@ -22,6 +70,25 @@ const pauseOverlay = document.getElementById("pause-overlay");
 const btnPauseResume = document.getElementById("btn-pause-resume");
 const btnPauseRestart = document.getElementById("btn-pause-restart");
 const btnPauseMenu = document.getElementById("btn-pause-menu");
+const resultOverlay = document.getElementById("result-overlay");
+const resultWinnerTitle = document.getElementById("result-winner-title");
+const resultScorePill = document.getElementById("result-score-pill");
+const resultTimePill = document.getElementById("result-time-pill");
+const resultStagePill = document.getElementById("result-stage-pill");
+const resultCardP1 = document.getElementById("result-card-p1");
+const resultCardP2 = document.getElementById("result-card-p2");
+const resultP1Portrait = document.getElementById("result-p1-portrait");
+const resultP2Portrait = document.getElementById("result-p2-portrait");
+const resultP1Name = document.getElementById("result-p1-name");
+const resultP2Name = document.getElementById("result-p2-name");
+const resultP2Tag = document.getElementById("result-p2-tag");
+const resultP1MaxCombo = document.getElementById("result-p1-max-combo");
+const resultP2MaxCombo = document.getElementById("result-p2-max-combo");
+const resultP1TotalDmg = document.getElementById("result-p1-total-dmg");
+const resultP2TotalDmg = document.getElementById("result-p2-total-dmg");
+const resultRematchStatus = document.getElementById("result-rematch-status");
+const btnResultRematch = document.getElementById("btn-result-rematch");
+const btnResultMenu = document.getElementById("btn-result-menu");
 const movelistP1Tag = document.getElementById("movelist-p1-tag");
 const movelistP1Title = document.getElementById("movelist-p1-title");
 const movelistP1List = document.getElementById("movelist-p1-list");
@@ -288,6 +355,7 @@ function showPregameScreen(name) {
   if (name === "none") {
     pregameModal.classList.add("hidden");
     if (typeof syncPauseUI === "function") syncPauseUI();
+    if (typeof syncResultOverlayUI === "function") syncResultOverlayUI();
     return;
   }
   pregameModal.classList.remove("hidden");
@@ -295,6 +363,7 @@ function showPregameScreen(name) {
     if (el) el.classList.toggle("hidden", k !== name);
   }
   if (typeof syncPauseUI === "function") syncPauseUI();
+  if (typeof syncResultOverlayUI === "function") syncResultOverlayUI();
 }
 
 // ============================================================================
@@ -560,8 +629,8 @@ const net = {
   snapTick: 0,
   pendingEvents: [],
   remoteHeld: { left: false, right: false, jumpHeld: false, block: false },
-  remoteLatch: { jump: false, light: false, heavy: false, special: false, superMove: false },
-  guestLatch: { jump: false, light: false, heavy: false, special: false, superMove: false },
+  remoteLatch: { jump: false, light: false, heavy: false, special: false, superMove: false, throwMove: false },
+  guestLatch: { jump: false, light: false, heavy: false, special: false, superMove: false, throwMove: false },
   lastSentHeld: { left: false, right: false, jumpHeld: false, block: false },
   connectTimeout: null,
 };
@@ -731,10 +800,18 @@ function wireConnection(conn, beforeOpen = null) {
       if (s.heavy) net.remoteLatch.heavy = true;
       if (s.special) net.remoteLatch.special = true;
       if (s.superMove) net.remoteLatch.superMove = true;
+      if (s.throwMove) net.remoteLatch.throwMove = true;
     } else if (msg.type === "snap" && net.role === "guest") {
       applySnapshotFromHost(msg);
-    } else if (msg.type === "rematch" && net.role === "host") {
-      resetRound(false);
+    } else if ((msg.type === "rematch" || msg.type === "rematch_vote") && net.role === "host") {
+      if (gameState.phase === "match_over") {
+        gameState.rematchVotes.p2 = msg.type === "rematch" ? true : msg.agreed !== false;
+        syncResultOverlayUI();
+        if (gameState.rematchVotes.p1 && gameState.rematchVotes.p2) {
+          resetRound(false, true);
+        }
+        sendNet(buildSnapshot());
+      }
     } else if (msg.type === "pause" && net.role === "host") {
       if (canPauseNow() || !msg.paused) {
         setPaused(!!msg.paused, false);
@@ -900,11 +977,15 @@ function buildSnapshot() {
     airJumpsLeft: f.airJumpsLeft,
     alive: f.alive,
     koRotation: Math.round(f.koRotation * 1000) / 1000,
+    comboCount: f.comboCount || 0,
+    comboDamage: Math.round(f.comboDamage || 0),
+    comboTimer: Math.round((f.comboTimer || 0) * 100) / 100,
     cooldowns: {
       light: Math.round(f.cooldowns.light * 100) / 100,
       heavy: Math.round(f.cooldowns.heavy * 100) / 100,
       special: Math.round(f.cooldowns.special * 100) / 100,
       super: Math.round(f.cooldowns.super * 100) / 100,
+      throw: Math.round((f.cooldowns.throw || 0) * 100) / 100,
     },
   });
 
@@ -920,6 +1001,17 @@ function buildSnapshot() {
     p2Wins: gameState.p2Wins,
     bannerText: gameState.bannerText,
     winnerText: gameState.winnerText,
+    matchStats: {
+      p1MaxCombo: gameState.matchStats.p1MaxCombo,
+      p2MaxCombo: gameState.matchStats.p2MaxCombo,
+      p1TotalDamage: Math.round(gameState.matchStats.p1TotalDamage),
+      p2TotalDamage: Math.round(gameState.matchStats.p2TotalDamage),
+      elapsedSec: Math.round(gameState.matchStats.elapsedSec * 10) / 10,
+    },
+    rematchVotes: {
+      p1: !!gameState.rematchVotes.p1,
+      p2: !!gameState.rematchVotes.p2,
+    },
     activeStageId,
     itemsEnabled,
     p1: packFighter(gameState.p1),
@@ -984,6 +1076,12 @@ function applySnapshotFromHost(snap) {
     target.airJumpsLeft = src.airJumpsLeft;
     target.alive = src.alive;
     target.koRotation = src.koRotation;
+    if ((src.comboCount || 0) > (target.comboCount || 0)) {
+      target.comboPopTimer = COMBAT_CONFIG.combo.popDuration;
+    }
+    target.comboCount = src.comboCount || 0;
+    target.comboDamage = src.comboDamage || 0;
+    target.comboTimer = src.comboTimer || 0;
     target.cooldowns = src.cooldowns;
     return target;
   };
@@ -1011,6 +1109,21 @@ function applySnapshotFromHost(snap) {
   gameState.p2Wins = snap.p2Wins;
   gameState.bannerText = snap.bannerText;
   gameState.winnerText = snap.winnerText;
+  if (snap.matchStats) {
+    gameState.matchStats = {
+      p1MaxCombo: snap.matchStats.p1MaxCombo || 0,
+      p2MaxCombo: snap.matchStats.p2MaxCombo || 0,
+      p1TotalDamage: snap.matchStats.p1TotalDamage || 0,
+      p2TotalDamage: snap.matchStats.p2TotalDamage || 0,
+      elapsedSec: snap.matchStats.elapsedSec || 0,
+    };
+  }
+  if (snap.rematchVotes) {
+    gameState.rematchVotes = {
+      p1: !!snap.rematchVotes.p1,
+      p2: !!snap.rematchVotes.p2,
+    };
+  }
   gameState.p1 = applyF(gameState.p1, snap.p1);
   gameState.p2 = applyF(gameState.p2, snap.p2);
   gameState.projectiles = snap.projectiles || [];
@@ -1020,6 +1133,7 @@ function applySnapshotFromHost(snap) {
   } else {
     syncPauseUI();
   }
+  syncResultOverlayUI();
 
   if (Array.isArray(snap.events)) {
     for (const ev of snap.events) {
@@ -1030,7 +1144,9 @@ function applySnapshotFromHost(snap) {
       else if (ev.k === "flash") {
         gameState.flashAlpha = ev.a;
         gameState.flashColor = ev.c;
-        gameState.shake = ev.sh || 0;
+        gameState.shake = Math.max(gameState.shake, ev.sh || 0);
+      } else if (ev.k === "shake") {
+        gameState.shake = Math.max(gameState.shake, ev.sh || 0);
       }
     }
   }
@@ -1044,15 +1160,15 @@ const keysJustPressed = new Set();
 
 const touchState = {
   left: false, right: false, jump: false, block: false,
-  light: false, heavy: false, special: false, superMove: false,
+  light: false, heavy: false, special: false, superMove: false, throwMove: false,
 };
 const touchJustPressed = {
-  jump: false, light: false, heavy: false, special: false, superMove: false,
+  jump: false, light: false, heavy: false, special: false, superMove: false, throwMove: false,
 };
 const activeTouchPointers = new Map();
 
 function syncTouchButtonsFromPointers() {
-  const counts = { left: 0, right: 0, jump: 0, block: 0, light: 0, heavy: 0, special: 0, superMove: 0 };
+  const counts = { left: 0, right: 0, jump: 0, block: 0, light: 0, heavy: 0, special: 0, superMove: 0, throwMove: 0 };
   for (const act of activeTouchPointers.values()) {
     if (act in counts) counts[act]++;
   }
@@ -1269,6 +1385,7 @@ function renderHeroMovelistItems(heroId, keys) {
     row(keys.light, spec.light),
     row(keys.heavy, spec.heavy),
     row(keys.special, spec.special),
+    row(keys.throwMove, "破防投技(掙脫)"),
     row(keys.super, spec.super),
   ];
 }
@@ -1287,6 +1404,7 @@ function updateMovelistUI() {
     light: "<kbd>F</kbd>",
     heavy: "<kbd>G</kbd>",
     special: "<kbd>H</kbd>",
+    throwMove: "<kbd>T</kbd>",
     super: "<kbd>R</kbd>",
   };
   const p2Keys = {
@@ -1296,6 +1414,7 @@ function updateMovelistUI() {
     light: "<kbd>J</kbd>/<kbd>1</kbd>",
     heavy: "<kbd>K</kbd>/<kbd>2</kbd>",
     special: "<kbd>L</kbd>/<kbd>3</kbd>",
+    throwMove: "<kbd>I</kbd>/<kbd>4</kbd>",
     super: "<kbd>U</kbd>/<kbd>0</kbd>",
   };
   const guestKeys = {
@@ -1305,6 +1424,7 @@ function updateMovelistUI() {
     light: "<kbd>F</kbd>/<kbd>J</kbd>",
     heavy: "<kbd>G</kbd>/<kbd>K</kbd>",
     special: "<kbd>H</kbd>/<kbd>L</kbd>",
+    throwMove: "<kbd>T</kbd>/<kbd>I</kbd>",
     super: "<kbd>R</kbd>/<kbd>U</kbd>",
   };
 
@@ -1388,18 +1508,125 @@ canvas.addEventListener("click", () => {
   ensureAudio();
   if (gameState.phase === "title") {
     showPregameScreen("mode");
-  } else if (gameState.phase === "match_over") {
-    triggerRematch();
   }
 });
 
+function formatMatchTime(sec) {
+  const total = Math.max(0, Math.floor(sec || 0));
+  const mm = String(Math.floor(total / 60)).padStart(2, "0");
+  const ss = String(total % 60).padStart(2, "0");
+  return `${mm}:${ss}`;
+}
+
+function syncResultOverlayUI() {
+  if (!resultOverlay) return;
+  const show = gameState.phase === "match_over" && (!pregameModal || pregameModal.classList.contains("hidden"));
+  resultOverlay.classList.toggle("hidden", !show);
+  if (!show) return;
+
+  const p1 = gameState.p1;
+  const p2 = gameState.p2;
+  const p1Meta = HERO_META[p1.id] || HERO_META.spidey;
+  const p2Meta = HERO_META[p2.id] || HERO_META.cap;
+  const p2SideLabel = net.active ? "2P" : aiEnabled ? `電腦(${AI_DIFF_META[aiDifficulty].short})` : "2P";
+  const p1Won = gameState.p1Wins > gameState.p2Wins;
+  const p2Won = gameState.p2Wins > gameState.p1Wins;
+
+  if (resultWinnerTitle) {
+    resultWinnerTitle.textContent = p1Won
+      ? `🏆 1P ${p1Meta.zhName} 獲勝！`
+      : p2Won
+        ? `🏆 ${p2SideLabel} ${p2Meta.zhName} 獲勝！`
+        : "🤝 平手 DRAW GAME！";
+  }
+  if (resultScorePill) resultScorePill.textContent = `比數 ${gameState.p1Wins} : ${gameState.p2Wins}`;
+  if (resultTimePill) resultTimePill.textContent = `⏱ 比賽時間 ${formatMatchTime(gameState.matchStats.elapsedSec)}`;
+  if (resultStagePill) {
+    const stName = (STAGE_META[activeStageId] || STAGE_META.harbor).zhName;
+    resultStagePill.textContent = `📍 ${stName}`;
+  }
+
+  if (resultCardP1) resultCardP1.classList.toggle("is-winner", p1Won);
+  if (resultCardP2) resultCardP2.classList.toggle("is-winner", p2Won);
+  if (resultP1Portrait) resultP1Portrait.src = `assets/${p1Meta.portraitKey}.png`;
+  if (resultP2Portrait) {
+    resultP2Portrait.src = `assets/${p2Meta.portraitKey}.png`;
+    resultP2Portrait.style.filter = p1.id === p2.id ? p2Meta.mirrorFilter : "";
+  }
+  if (resultP1Name) resultP1Name.textContent = p1Meta.zhName;
+  if (resultP2Name) resultP2Name.textContent = p2Meta.zhName;
+  if (resultP2Tag) resultP2Tag.textContent = p2SideLabel;
+
+  if (resultP1MaxCombo) resultP1MaxCombo.textContent = `${gameState.matchStats.p1MaxCombo} HITS`;
+  if (resultP2MaxCombo) resultP2MaxCombo.textContent = `${gameState.matchStats.p2MaxCombo} HITS`;
+  if (resultP1TotalDmg) resultP1TotalDmg.textContent = `${Math.round(gameState.matchStats.p1TotalDamage)}`;
+  if (resultP2TotalDmg) resultP2TotalDmg.textContent = `${Math.round(gameState.matchStats.p2TotalDamage)}`;
+
+  if (net.active) {
+    const v1 = !!gameState.rematchVotes.p1;
+    const v2 = !!gameState.rematchVotes.p2;
+    const myVoted = net.role === "host" ? v1 : v2;
+    if (resultRematchStatus) {
+      resultRematchStatus.classList.remove("hidden");
+      resultRematchStatus.textContent = `連線再戰確認（雙方同意即開戰）：1P ${v1 ? "✅ 已同意" : "⏳ 等待中"} · 2P ${v2 ? "✅ 已同意" : "⏳ 等待中"}`;
+    }
+    if (btnResultRematch) {
+      btnResultRematch.disabled = myVoted;
+      btnResultRematch.textContent = myVoted ? "✅ 已同意，等待對手..." : "⚔️ 同意再戰一場";
+    }
+  } else {
+    if (resultRematchStatus) resultRematchStatus.classList.add("hidden");
+    if (btnResultRematch) {
+      btnResultRematch.disabled = false;
+      btnResultRematch.textContent = "⚔️ 再戰一場";
+    }
+  }
+}
+
 function triggerRematch() {
   if (net.active) {
-    if (net.role === "host") resetRound(false);
-    else sendNet({ type: "rematch" });
+    if (gameState.phase !== "match_over") return;
+    if (net.role === "host") {
+      gameState.rematchVotes.p1 = true;
+      syncResultOverlayUI();
+      if (gameState.rematchVotes.p1 && gameState.rematchVotes.p2) {
+        resetRound(false, true);
+      }
+      sendNet(buildSnapshot());
+    } else {
+      gameState.rematchVotes.p2 = true;
+      syncResultOverlayUI();
+      sendNet({ type: "rematch_vote", agreed: true });
+    }
   } else {
-    startNewMatch();
+    // 保留目前雙方角色與已選場地直接再戰
+    resetRound(false, true);
   }
+}
+
+if (btnResultRematch) {
+  btnResultRematch.addEventListener("click", () => {
+    ensureAudio();
+    triggerRematch();
+    btnResultRematch.blur();
+  });
+}
+
+if (btnResultMenu) {
+  btnResultMenu.addEventListener("click", () => {
+    ensureAudio();
+    gameState.rematchVotes = { p1: false, p2: false };
+    if (resultOverlay) resultOverlay.classList.add("hidden");
+    if (net.active) {
+      net.myReady = false;
+      net.peerReady = false;
+      sendNet({ type: "back_to_select" });
+      updateLobbyUI();
+    } else {
+      showPregameScreen("mode");
+    }
+    btnResultMenu.blur();
+  });
 }
 
 function updateLocalSelectUI() {
@@ -2048,7 +2275,7 @@ function createFighter(id, x, facing) {
     currentMoveKey: null,
     moveElapsed: 0,
     moveHasHit: false,
-    cooldowns: { light: 0, heavy: 0, special: 0, super: 0 },
+    cooldowns: { light: 0, heavy: 0, special: 0, super: 0, throw: 0 },
     hasShield: true, // Cap temporarily loses shield while it flies
     shieldChargedTimer: 0, // Cap passive: blocking empowers next shield attack +20%
     spiderSenseTimer: 0, // Spidey passive: blocking empowers next attack +15%
@@ -2070,7 +2297,9 @@ function createFighter(id, x, facing) {
     koRotation: 0,
     afterimages: [],
     comboCount: 0,
+    comboDamage: 0,
     comboTimer: 0,
+    comboPopTimer: 0,
   };
 }
 
@@ -2098,7 +2327,29 @@ const gameState = {
   nextItemTimer: 9.0,
   particles: [],
   callouts: [],
+  matchStats: {
+    p1MaxCombo: 0,
+    p2MaxCombo: 0,
+    p1TotalDamage: 0,
+    p2TotalDamage: 0,
+    elapsedSec: 0,
+  },
+  rematchVotes: { p1: false, p2: false },
 };
+
+function recordCombatStat(attacker, dmg, trackCombo = true) {
+  if (!gameState.matchStats || !attacker) return;
+  const isP1 = attacker === gameState.p1;
+  if (dmg > 0) {
+    if (isP1) gameState.matchStats.p1TotalDamage += dmg;
+    else gameState.matchStats.p2TotalDamage += dmg;
+  }
+  if (trackCombo) {
+    const c = attacker.comboCount || 0;
+    if (isP1 && c > gameState.matchStats.p1MaxCombo) gameState.matchStats.p1MaxCombo = c;
+    if (!isP1 && c > gameState.matchStats.p2MaxCombo) gameState.matchStats.p2MaxCombo = c;
+  }
+}
 
 function canPauseNow() {
   if (pregameModal && !pregameModal.classList.contains("hidden")) return false;
@@ -2160,6 +2411,14 @@ function resetRound(keepWins = true, keepResolvedStage = false) {
     gameState.round = 1;
     gameState.p1Wins = 0;
     gameState.p2Wins = 0;
+    gameState.matchStats = {
+      p1MaxCombo: 0,
+      p2MaxCombo: 0,
+      p1TotalDamage: 0,
+      p2TotalDamage: 0,
+      elapsedSec: 0,
+    };
+    gameState.rematchVotes = { p1: false, p2: false };
     if (!keepResolvedStage) {
       activeStageId = resolveStageId(selectedStageChoice);
     }
@@ -2181,6 +2440,7 @@ function resetRound(keepWins = true, keepResolvedStage = false) {
   gameState.phaseTimer = 1.95;
   gameState.bannerText = gameState.round === 3 ? "FINAL ROUND" : `ROUND ${gameState.round}`;
   syncPauseUI();
+  syncResultOverlayUI();
   if (typeof updateMovelistUI === "function") updateMovelistUI();
   startBgm();
   duckBgm(false);
@@ -2288,6 +2548,7 @@ function applyDamage(
 
     if (chip > 0) {
       defender.hp = Math.max(1, defender.hp - chip);
+      recordCombatStat(attacker, chip, false);
     }
     const kbScale = capShieldActive ? 0 : hulkGuard ? 0.18 : spideySenseBlock ? 0.25 : ironGuard ? 0.28 : 0.42;
     defender.vx = Math.sign(defender.x - attacker.x || attacker.facing) * kbX * kbScale;
@@ -2317,7 +2578,7 @@ function applyDamage(
 
     sfx.block();
     spawnSparks(hitX, hitY, sparkColor, capShieldActive ? 14 : 11, 240);
-    gameState.hitstop = 0.04;
+    gameState.hitstop = COMBAT_CONFIG.hitstop.block;
     return true;
   }
 
@@ -2332,8 +2593,15 @@ function applyDamage(
   attacker.meter = Math.min(attacker.maxMeter, attacker.meter + (isHeavy ? 14 : 10));
   defender.meter = Math.min(defender.maxMeter, defender.meter + 12);
 
+  // Update attacker combo & break defender's active combo
   attacker.comboCount++;
-  attacker.comboTimer = 1.4;
+  attacker.comboDamage += dmg;
+  attacker.comboTimer = COMBAT_CONFIG.combo.timeout;
+  attacker.comboPopTimer = COMBAT_CONFIG.combo.popDuration;
+  recordCombatStat(attacker, dmg, true);
+  defender.comboCount = 0;
+  defender.comboDamage = 0;
+  defender.comboTimer = 0;
 
   const dir = attacker.x <= defender.x ? 1 : -1;
   defender.vx = dir * kbX;
@@ -2343,14 +2611,25 @@ function applyDamage(
     defender.slowTimer = 1.8;
   }
 
-  gameState.hitstop = isHeavy ? 0.085 : 0.045;
-  gameState.shake = isHeavy ? 12 : 5;
-  spawnSparks(hitX, hitY, isHeavy ? "#fde047" : "#fb923c", isHeavy ? 22 : 12, isHeavy ? 380 : 260);
-  spawnCallout(`-${dmg}`, defender.x, defender.y - 170, isHeavy ? "#ff4d6d" : "#fde047", isHeavy ? 1.25 : 1);
+  const isSuperHit = moveKey === "super";
+  const hitstopSec = isSuperHit
+    ? COMBAT_CONFIG.hitstop.super
+    : isHeavy
+      ? COMBAT_CONFIG.hitstop.heavy
+      : COMBAT_CONFIG.hitstop.light;
+  const hitShake = isSuperHit
+    ? COMBAT_CONFIG.shake.super
+    : isHeavy
+      ? COMBAT_CONFIG.shake.heavy
+      : COMBAT_CONFIG.shake.light;
 
-  if (attacker.comboCount >= 2) {
-    spawnCallout(`${attacker.comboCount} HIT!`, attacker.x, attacker.y - 230, "#38bdf8", 1.05);
+  gameState.hitstop = Math.max(gameState.hitstop, hitstopSec);
+  if (hitShake > 0) {
+    gameState.shake = Math.max(gameState.shake, hitShake);
+    queueNetEvent({ k: "shake", sh: hitShake });
   }
+  spawnSparks(hitX, hitY, isHeavy || isSuperHit ? "#fde047" : "#fb923c", isHeavy || isSuperHit ? 22 : 12, isHeavy || isSuperHit ? 380 : 260);
+  spawnCallout(`-${dmg}`, defender.x, defender.y - 170, isHeavy || isSuperHit ? "#ff4d6d" : "#fde047", isHeavy || isSuperHit ? 1.25 : 1);
 
   if (defender.hp <= 0) {
     // DEATH / KO STATE!
@@ -2360,10 +2639,11 @@ function applyDamage(
     defender.currentMove = null;
     defender.vx = dir * 320;
     defender.vy = -340;
-    gameState.hitstop = 0.16;
-    gameState.shake = 18;
+    gameState.hitstop = COMBAT_CONFIG.hitstop.ko;
+    gameState.shake = Math.max(gameState.shake, COMBAT_CONFIG.shake.ko);
     gameState.flashAlpha = 0.75;
     gameState.flashColor = "#ffffff";
+    queueNetEvent({ k: "flash", a: 0.75, c: "#ffffff", sh: COMBAT_CONFIG.shake.ko });
     sfx.ko();
     spawnSparks(hitX, hitY, "#ef4444", 32, 460);
     endRound(attacker === gameState.p1 ? "p1" : "p2");
@@ -2459,7 +2739,7 @@ function startMove(fighter, moveKey) {
     fighter.meter = 0;
     gameState.flashAlpha = 0.65;
     gameState.flashColor = HERO_META[fighter.id].flashColor;
-    gameState.hitstop = 0.1;
+    gameState.hitstop = COMBAT_CONFIG.hitstop.superFreeze;
     if (fighter.id === "ironman") sfx.unibeam();
     else if (fighter.id === "hulk") sfx.hulkSmash();
     else sfx.superMove();
@@ -2518,6 +2798,7 @@ function getLocalTouchAndWasdInput(alsoArrows = false) {
     heavy: keysJustPressed.has("KeyG") || touchJustPressed.heavy || (alsoArrows && (keysJustPressed.has("KeyK") || keysJustPressed.has("Numpad2"))),
     special: keysJustPressed.has("KeyH") || touchJustPressed.special || (alsoArrows && (keysJustPressed.has("KeyL") || keysJustPressed.has("Numpad3"))),
     superMove: keysJustPressed.has("KeyR") || touchJustPressed.superMove || (alsoArrows && (keysJustPressed.has("KeyU") || keysJustPressed.has("Numpad0"))),
+    throwMove: keysJustPressed.has("KeyT") || touchJustPressed.throwMove || (alsoArrows && (keysJustPressed.has("KeyI") || keysJustPressed.has("Numpad4"))),
   };
 }
 
@@ -2536,12 +2817,14 @@ function getPlayerInput(playerKey) {
       heavy: net.remoteLatch.heavy,
       special: net.remoteLatch.special,
       superMove: net.remoteLatch.superMove,
+      throwMove: net.remoteLatch.throwMove,
     };
     net.remoteLatch.jump = false;
     net.remoteLatch.light = false;
     net.remoteLatch.heavy = false;
     net.remoteLatch.special = false;
     net.remoteLatch.superMove = false;
+    net.remoteLatch.throwMove = false;
     return out;
   }
   if (aiEnabled) {
@@ -2557,6 +2840,7 @@ function getPlayerInput(playerKey) {
     heavy: keysJustPressed.has("KeyK") || keysJustPressed.has("Numpad2"),
     special: keysJustPressed.has("KeyL") || keysJustPressed.has("Numpad3"),
     superMove: keysJustPressed.has("KeyU") || keysJustPressed.has("Numpad0"),
+    throwMove: keysJustPressed.has("KeyI") || keysJustPressed.has("Numpad4"),
   };
 }
 
@@ -2592,9 +2876,22 @@ function computeAiInput(ai = gameState.p2, foe = gameState.p1, dt = 1 / 60, diff
     heavy: false,
     special: false,
     superMove: false,
+    throwMove: false,
   };
 
   if (gameState.phase !== "fighting" || !ai.alive) return res;
+
+  // 被投時依難度嘗試掙脫（每次被抓僅判定一次）
+  if (ai.state === "thrown") {
+    if (!ai._throwTechRolled) {
+      ai._throwTechRolled = true;
+      const aiThrowCfg = COMBAT_CONFIG.throw.aiChance[diff.id] || COMBAT_CONFIG.throw.aiChance.normal;
+      if (Math.random() < aiThrowCfg.tech) {
+        res.throwMove = true;
+      }
+    }
+    return res;
+  }
 
   mem.actionCooldown = Math.max(0, mem.actionCooldown - dt);
   mem.reactCooldown = Math.max(0, mem.reactCooldown - dt);
@@ -2698,7 +2995,23 @@ function computeAiInput(ai = gameState.p2, foe = gameState.p1, dt = 1 / 60, diff
     const canSpecial = ai.cooldowns.special <= 0 && (ai.id !== "cap" || ai.hasShield);
     const superRange = ai.id === "ironman" ? 410 : ai.id === "hulk" ? 310 : 300;
     const smartSuperReady = ai.meter >= ai.maxMeter && ai.cooldowns.super <= 0 && dist < superRange && (!isHard || foe.state !== "block" || Math.random() < 0.25);
-    if (smartSuperReady && Math.random() < diff.superRoll) {
+    const aiThrowCfg = COMBAT_CONFIG.throw.aiChance[diff.id] || COMBAT_CONFIG.throw.aiChance.normal;
+    const canThrowNow =
+      ai.y >= GROUND_Y - 2 &&
+      foe.alive &&
+      foe.y >= GROUND_Y - 2 &&
+      foe.state !== "ko" &&
+      foe.state !== "thrown" &&
+      foe.state !== "throw_hold" &&
+      foe.state !== "throw_tech" &&
+      dist <= COMBAT_CONFIG.throw.range - 6 &&
+      (ai.cooldowns.throw || 0) <= 0;
+    const throwChance = foe.state === "block" ? aiThrowCfg.vsBlock : aiThrowCfg.base;
+
+    if (canThrowNow && Math.random() < throwChance) {
+      res.throwMove = true;
+      mem.actionCooldown = 0.55 * diff.cdScale;
+    } else if (smartSuperReady && Math.random() < diff.superRoll) {
       res.superMove = true;
       mem.actionCooldown = 0.75 * diff.cdScale;
     } else if (!isEasy && isAerialHero && ai.y >= GROUND_Y - 2 && dist < 165 && foe.state === "block" && Math.random() < (isHard ? 0.68 : 0.45)) {
@@ -2719,6 +3032,137 @@ function computeAiInput(ai = gameState.p2, foe = gameState.p1, dt = 1 / 60, diff
     }
   }
   return res;
+}
+
+// ============================================================================
+// Guard-Breaking Throw System (破防投技：近距離抓投、揮空硬直、掙脫)
+// ============================================================================
+function attemptThrow(attacker, defender) {
+  if (!attacker.alive || gameState.phase !== "fighting") return;
+  if (attacker.y < GROUND_Y - 2) return;
+  if ((attacker.cooldowns.throw || 0) > 0) return;
+
+  const cfg = COMBAT_CONFIG.throw;
+  attacker.cooldowns.throw = cfg.cooldown;
+  attacker.combatIdleTimer = 0;
+  attacker.currentMove = null;
+  attacker.currentMoveKey = null;
+  attacker.vx = 0;
+  attacker.isGliding = false;
+
+  const dist = Math.abs(defender.x - attacker.x);
+  const targetGrounded = defender.y >= GROUND_Y - 2;
+  const targetGrabbable =
+    defender.alive &&
+    targetGrounded &&
+    defender.state !== "ko" &&
+    defender.state !== "thrown" &&
+    defender.state !== "throw_hold" &&
+    defender.state !== "throw_tech";
+
+  if (dist <= cfg.range && targetGrabbable) {
+    // 抓取成功（可破防！）
+    const wasBlocking = defender.state === "block";
+    attacker.facing = defender.x >= attacker.x ? 1 : -1;
+    defender.facing = -attacker.facing;
+
+    attacker.state = "throw_hold";
+    attacker.stateTimer = cfg.techWindow;
+    defender.state = "thrown";
+    defender.stateTimer = cfg.techWindow;
+    defender.currentMove = null;
+    defender.currentMoveKey = null;
+    defender.vx = 0;
+    defender.vy = 0;
+    defender.y = GROUND_Y;
+    defender.x = Math.max(STAGE_LEFT, Math.min(STAGE_RIGHT, attacker.x + attacker.facing * 64));
+    defender.combatIdleTimer = 0;
+    defender._throwTechRolled = false;
+
+    sfx.block();
+    spawnSparks(defender.x, defender.y - 105, wasBlocking ? "#f472b6" : "#fde047", 12, 220);
+    spawnCallout(wasBlocking ? "破防抓住！" : "抓住！", defender.x, defender.y - 190, wasBlocking ? "#f472b6" : "#fde047", 1.05);
+  } else {
+    // 揮空硬直（對手可趁機反擊）
+    attacker.state = "throw_whiff";
+    attacker.stateTimer = cfg.whiffRecovery;
+    playTone({ freq: 240, endFreq: 130, duration: 0.14, type: "triangle", gain: 0.12 });
+    spawnCallout("抓空！", attacker.x, attacker.y - 185, "#94a3b8", 0.95);
+  }
+}
+
+function resolveThrowTech(thrower, defender) {
+  const cfg = COMBAT_CONFIG.throw;
+  const dir = thrower.x <= defender.x ? 1 : -1;
+  thrower.state = "throw_tech";
+  thrower.stateTimer = cfg.techRecovery;
+  thrower.vx = -dir * cfg.techPushVx;
+  defender.state = "throw_tech";
+  defender.stateTimer = cfg.techRecovery;
+  defender.vx = dir * cfg.techPushVx;
+  defender.vy = 0;
+  gameState.hitstop = Math.max(gameState.hitstop, 0.06);
+  sfx.block();
+  const midX = (thrower.x + defender.x) / 2;
+  spawnSparks(midX, GROUND_Y - 105, "#38bdf8", 18, 320);
+  spawnCallout("TECH! 掙脫！", midX, GROUND_Y - 205, "#38bdf8", 1.15);
+}
+
+function completeThrow(thrower, defender) {
+  const cfg = COMBAT_CONFIG.throw;
+  let dmg = cfg.damage;
+  if (thrower.powerBuffTimer > 0) {
+    dmg = Math.round(dmg * 1.25);
+  }
+
+  defender.hp = Math.max(0, defender.hp - dmg);
+  thrower.meter = Math.min(thrower.maxMeter, thrower.meter + cfg.meterGain);
+  defender.meter = Math.min(defender.maxMeter, defender.meter + 10);
+
+  thrower.comboCount++;
+  thrower.comboDamage += dmg;
+  thrower.comboTimer = COMBAT_CONFIG.combo.timeout;
+  thrower.comboPopTimer = COMBAT_CONFIG.combo.popDuration;
+  recordCombatStat(thrower, dmg, true);
+  defender.comboCount = 0;
+  defender.comboDamage = 0;
+  defender.comboTimer = 0;
+
+  const dir = thrower.facing || (thrower.x <= defender.x ? 1 : -1);
+  defender.vx = dir * cfg.knockbackX;
+  defender.vy = cfg.knockbackY;
+
+  thrower.state = "throw_tech";
+  thrower.stateTimer = cfg.postRecovery;
+  thrower.vx = 0;
+
+  gameState.hitstop = Math.max(gameState.hitstop, COMBAT_CONFIG.hitstop.heavy);
+  gameState.shake = Math.max(gameState.shake, COMBAT_CONFIG.shake.heavy);
+  queueNetEvent({ k: "shake", sh: COMBAT_CONFIG.shake.heavy });
+
+  spawnSparks(defender.x, defender.y - 100, "#f472b6", 24, 390);
+  spawnCallout(`投技！-${dmg}`, defender.x, defender.y - 180, "#f472b6", 1.25);
+
+  if (defender.hp <= 0) {
+    defender.hp = 0;
+    defender.alive = false;
+    defender.state = "ko";
+    defender.currentMove = null;
+    defender.vx = dir * 340;
+    defender.vy = -360;
+    gameState.hitstop = COMBAT_CONFIG.hitstop.ko;
+    gameState.shake = Math.max(gameState.shake, COMBAT_CONFIG.shake.ko);
+    gameState.flashAlpha = 0.75;
+    gameState.flashColor = "#ffffff";
+    queueNetEvent({ k: "flash", a: 0.75, c: "#ffffff", sh: COMBAT_CONFIG.shake.ko });
+    sfx.ko();
+    spawnSparks(defender.x, defender.y - 95, "#ef4444", 32, 460);
+    endRound(thrower === gameState.p1 ? "p1" : "p2");
+  } else {
+    defender.state = "hit";
+    defender.stateTimer = 0.36;
+    sfx.heavyHit();
+  }
 }
 
 // ============================================================================
@@ -2747,9 +3191,16 @@ function updateFighter(f, opp, input, dt) {
   if (f.timeBuffTimer > 0) f.timeBuffTimer = Math.max(0, f.timeBuffTimer - dt);
   if (f.spaceBuffTimer > 0) f.spaceBuffTimer = Math.max(0, f.spaceBuffTimer - dt);
   if (f.turnCooldown > 0) f.turnCooldown = Math.max(0, f.turnCooldown - dt);
+  if (f.comboPopTimer > 0) {
+    f.comboPopTimer = Math.max(0, f.comboPopTimer - dt);
+  }
   if (f.comboTimer > 0) {
     f.comboTimer -= dt;
-    if (f.comboTimer <= 0) f.comboCount = 0;
+    if (f.comboTimer <= 0) {
+      f.comboTimer = 0;
+      f.comboCount = 0;
+      f.comboDamage = 0;
+    }
   }
 
   // Out-of-combat Auto-Regeneration (+6 HP/s after 2.6s without fighting)
@@ -2809,6 +3260,51 @@ function updateFighter(f, opp, input, dt) {
       f.y = GROUND_Y;
       f.vy = 0;
       f.vx *= 0.84;
+    }
+    if (f.stateTimer <= 0 && f.y >= GROUND_Y - 1) {
+      f.state = "idle";
+      f.vx = 0;
+    }
+    f.x = Math.max(STAGE_LEFT, Math.min(STAGE_RIGHT, f.x));
+    return;
+  }
+
+  // Throw states: throw_hold / thrown / throw_whiff / throw_tech
+  if (f.state === "thrown") {
+    f.vx = 0;
+    f.vy = 0;
+    f.y = GROUND_Y;
+    if (opp.state !== "throw_hold") {
+      f.state = "idle";
+    }
+    return;
+  }
+
+  if (f.state === "throw_hold") {
+    f.stateTimer -= dt;
+    f.vx = 0;
+    f.vy = 0;
+    if (opp.state !== "thrown" || !opp.alive) {
+      f.state = "idle";
+      return;
+    }
+    opp.x = Math.max(STAGE_LEFT, Math.min(STAGE_RIGHT, f.x + f.facing * 64));
+    opp.y = GROUND_Y;
+    if (f.stateTimer <= 0) {
+      completeThrow(f, opp);
+    }
+    return;
+  }
+
+  if (f.state === "throw_whiff" || f.state === "throw_tech") {
+    f.stateTimer -= dt;
+    f.vy += GRAVITY * dt;
+    f.x += f.vx * dt;
+    f.y += f.vy * dt;
+    if (f.y >= GROUND_Y) {
+      f.y = GROUND_Y;
+      f.vy = 0;
+      f.vx *= 0.82;
     }
     if (f.stateTimer <= 0 && f.y >= GROUND_Y - 1) {
       f.state = "idle";
@@ -3022,6 +3518,10 @@ function updateFighter(f, opp, input, dt) {
   // Normal control during fighting phase
   f.isGliding = false;
   if (gameState.phase === "fighting" && f.alive) {
+    if (input.throwMove && f.y >= GROUND_Y - 2 && (f.cooldowns.throw || 0) <= 0) {
+      attemptThrow(f, opp);
+      return;
+    }
     if (input.superMove && f.meter >= f.maxMeter && f.cooldowns.super <= 0) {
       startMove(f, "super");
       return;
@@ -3369,7 +3869,7 @@ function update(dt) {
     gameState.flashAlpha = Math.max(0, gameState.flashAlpha - 2.2 * dt);
   }
   if (gameState.shake > 0) {
-    gameState.shake = Math.max(0, gameState.shake - 40 * dt);
+    gameState.shake = Math.max(0, gameState.shake - COMBAT_CONFIG.shake.decayRate * dt);
   }
 
   for (let i = gameState.particles.length - 1; i >= 0; i--) {
@@ -3396,6 +3896,7 @@ function update(dt) {
       if (inp.heavy) net.guestLatch.heavy = true;
       if (inp.special) net.guestLatch.special = true;
       if (inp.superMove) net.guestLatch.superMove = true;
+      if (inp.throwMove) net.guestLatch.throwMove = true;
 
       const heldChanged =
         inp.left !== net.lastSentHeld.left ||
@@ -3403,7 +3904,7 @@ function update(dt) {
         inp.jumpHeld !== net.lastSentHeld.jumpHeld ||
         inp.block !== net.lastSentHeld.block;
       const hasLatch =
-        net.guestLatch.jump || net.guestLatch.light || net.guestLatch.heavy || net.guestLatch.special || net.guestLatch.superMove;
+        net.guestLatch.jump || net.guestLatch.light || net.guestLatch.heavy || net.guestLatch.special || net.guestLatch.superMove || net.guestLatch.throwMove;
 
       net.snapTick++;
       if (heldChanged || hasLatch || net.snapTick % 3 === 0) {
@@ -3424,6 +3925,7 @@ function update(dt) {
               heavy: net.guestLatch.heavy,
               special: net.guestLatch.special,
               superMove: net.guestLatch.superMove,
+              throwMove: net.guestLatch.throwMove,
             },
           },
           !hasLatch
@@ -3433,8 +3935,15 @@ function update(dt) {
         net.guestLatch.heavy = false;
         net.guestLatch.special = false;
         net.guestLatch.superMove = false;
+        net.guestLatch.throwMove = false;
       }
 
+      if (gameState.p1 && gameState.p1.comboPopTimer > 0) {
+        gameState.p1.comboPopTimer = Math.max(0, gameState.p1.comboPopTimer - dt);
+      }
+      if (gameState.p2 && gameState.p2.comboPopTimer > 0) {
+        gameState.p2.comboPopTimer = Math.max(0, gameState.p2.comboPopTimer - dt);
+      }
       if (gameState.hitstop > 0) {
         gameState.hitstop = Math.max(0, gameState.hitstop - dt);
       } else {
@@ -3462,8 +3971,11 @@ function update(dt) {
   }
 
   if (gameState.hitstop > 0) {
-    gameState.hitstop -= dt;
-    clearJustPressedInputs();
+    gameState.hitstop = Math.max(0, gameState.hitstop - dt);
+    // 停頓期間不清空 keysJustPressed / touchJustPressed，保留玩家按下的按鍵供停頓結束第一幀觸發
+    if (net.active && net.role === "host" && net.conn && net.conn.open && net.pendingEvents.length > 0) {
+      sendNet(buildSnapshot(), false);
+    }
     return;
   }
 
@@ -3477,6 +3989,7 @@ function update(dt) {
       gameState.bannerText = "";
     }
   } else if (gameState.phase === "fighting") {
+    gameState.matchStats.elapsedSec += dt;
     gameState.timer -= dt;
     if (gameState.timer <= 0) {
       gameState.timer = 0;
@@ -3487,10 +4000,12 @@ function update(dt) {
     if (gameState.phaseTimer <= 0) {
       if (gameState.p1Wins >= 2 || gameState.p2Wins >= 2) {
         gameState.phase = "match_over";
+        gameState.rematchVotes = { p1: false, p2: false };
         gameState.bannerText = gameState.p1Wins > gameState.p2Wins
           ? `${gameState.p1.name} WINS!`
           : `${gameState.p2.name} WINS!`;
         syncPauseUI();
+        syncResultOverlayUI();
       } else {
         gameState.round++;
         resetRound(true);
@@ -3500,6 +4015,16 @@ function update(dt) {
 
   const in1 = getPlayerInput("p1");
   const in2 = getPlayerInput("p2");
+
+  // 優先檢查被投方是否按下投技鍵掙脫（確保 1P / 2P 掙脫判定完全公平）
+  if (gameState.phase === "fighting") {
+    if (gameState.p1.state === "thrown" && gameState.p2.state === "throw_hold" && in1.throwMove) {
+      resolveThrowTech(gameState.p2, gameState.p1);
+    } else if (gameState.p2.state === "thrown" && gameState.p1.state === "throw_hold" && in2.throwMove) {
+      resolveThrowTech(gameState.p1, gameState.p2);
+    }
+  }
+
   updateFighter(gameState.p1, gameState.p2, in1, dt);
   updateFighter(gameState.p2, gameState.p1, in2, dt);
   resolvePushbox();
@@ -3524,8 +4049,11 @@ function update(dt) {
 // ============================================================================
 function getFighterSpriteKey(f) {
   const meta = HERO_META[f.id];
-  if (f.state === "ko" || f.state === "hit") {
+  if (f.state === "ko" || f.state === "hit" || f.state === "thrown") {
     return meta.hitKey;
+  }
+  if (f.state === "throw_hold" || f.state === "throw_whiff") {
+    return MOVE_DATA[f.id].light.pose;
   }
   if (f.state === "attack" && f.currentMove) {
     return f.currentMove.pose;
@@ -4228,6 +4756,73 @@ function drawArcadeHUD() {
   drawSkillPill(p2SkillsX + (skillW + gap), py, skillW, pillH, p2, "heavy", "K", "#38bdf8");
   drawSkillPill(p2SkillsX + (skillW + gap) * 2, py, skillW, pillH, p2, "special", "L", "#f87171");
 
+  // ==========================================================================
+  // Arcade Combo Counter & Total Combo Damage HUD (2+ HITS)
+  // ==========================================================================
+  function drawComboPanel(fighter, isLeft) {
+    if (!fighter || fighter.comboCount < COMBAT_CONFIG.combo.minDisplay) return;
+    const pop = fighter.comboPopTimer > 0
+      ? 1 + 0.18 * (fighter.comboPopTimer / COMBAT_CONFIG.combo.popDuration)
+      : 1;
+    const fade = fighter.comboTimer > 0 && fighter.comboTimer < 0.25
+      ? Math.max(0.25, fighter.comboTimer / 0.25)
+      : 1;
+    const anchorX = isLeft ? 28 : W - 28;
+    const anchorY = 126;
+    const align = isLeft ? "left" : "right";
+    const accent = isLeft ? "#f87171" : "#60a5fa";
+    const hotColor = fighter.comboCount >= 5 ? "#f43f5e" : fighter.comboCount >= 3 ? "#facc15" : "#38bdf8";
+
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.translate(anchorX, anchorY);
+    ctx.scale(pop, pop);
+
+    // Hit count headline
+    ctx.textAlign = align;
+    ctx.textBaseline = "top";
+    ctx.font = "italic 900 36px Impact, 'Arial Black', sans-serif";
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = "#090e1c";
+    const hitText = `${fighter.comboCount} HITS!`;
+    ctx.strokeText(hitText, 0, 0);
+    ctx.fillStyle = hotColor;
+    ctx.fillText(hitText, 0, 0);
+
+    // Combo total damage pill underneath
+    const dmgText = `連段傷害 ${Math.round(fighter.comboDamage || 0)}`;
+    ctx.font = "900 14px 'Microsoft JhengHei', Consolas, sans-serif";
+    const metrics = ctx.measureText(dmgText);
+    const pillW = Math.max(118, Math.ceil(metrics.width) + 22);
+    const pillHCombo = 24;
+    const boxX = isLeft ? 0 : -pillW;
+    const boxY = 42;
+
+    ctx.fillStyle = "rgba(9, 14, 28, 0.86)";
+    ctx.fillRect(boxX, boxY, pillW, pillHCombo);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(boxX, boxY, pillW, pillHCombo);
+
+    ctx.fillStyle = "#fef08a";
+    ctx.textBaseline = "middle";
+    ctx.fillText(dmgText, isLeft ? 10 : -10, boxY + pillHCombo / 2 + 1);
+
+    // Remaining combo window progress line
+    const timerRatio = Math.max(0, Math.min(1, (fighter.comboTimer || 0) / COMBAT_CONFIG.combo.timeout));
+    ctx.fillStyle = hotColor;
+    if (isLeft) {
+      ctx.fillRect(boxX, boxY + pillHCombo - 3, pillW * timerRatio, 3);
+    } else {
+      ctx.fillRect(boxX + pillW * (1 - timerRatio), boxY + pillHCombo - 3, pillW * timerRatio, 3);
+    }
+
+    ctx.restore();
+  }
+
+  drawComboPanel(p1, true);
+  drawComboPanel(p2, false);
+
   ctx.restore();
 }
 
@@ -4269,6 +4864,7 @@ function drawTitleOverlay(timeSec) {
 }
 
 function drawBanners() {
+  if (gameState.phase === "match_over") return;
   if (!gameState.bannerText && !gameState.winnerText) return;
   ctx.save();
   ctx.textAlign = "center";
