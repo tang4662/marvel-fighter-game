@@ -40,6 +40,7 @@ const pregameModal = document.getElementById("pregame-modal");
 const screenLoading = document.getElementById("screen-loading");
 const loadingBarFill = document.getElementById("loading-bar-fill");
 const loadingStatusText = document.getElementById("loading-status-text");
+const loadingPctBadge = document.getElementById("loading-pct-badge");
 
 const screenMode = document.getElementById("screen-mode");
 const mode1pAiBtn = document.getElementById("mode-1p-ai");
@@ -373,6 +374,7 @@ function loadAssets(onReady) {
     loadedItems++;
     const pct = Math.min(100, Math.round((loadedItems / totalItems) * 100));
     if (loadingBarFill) loadingBarFill.style.width = `${pct}%`;
+    if (loadingPctBadge) loadingPctBadge.textContent = `${pct}%`;
     if (loadingStatusText) loadingStatusText.textContent = `${label} (${loadedItems}/${totalItems} · ${pct}%)`;
     if (loadedItems >= totalItems && !finished) {
       finished = true;
@@ -1403,8 +1405,30 @@ function triggerRematch() {
 function updateLocalSelectUI() {
   if (!screenLocalSelect) return;
   const diffShort = AI_DIFF_META[aiDifficulty].short;
-  localSelectTitle.textContent = aiEnabled ? "🤖 1P 電腦對打：選擇角色、難度與場地" : "👥 2P 雙人對打：選擇雙方角色與場地";
+  localSelectTitle.textContent = aiEnabled ? "1P 電腦對打：選擇英雄與場地" : "2P 雙人對打：選擇雙方英雄與場地";
   p2ColHead.textContent = aiEnabled ? `電腦 AI 角色（${diffShort}）` : "2P 玩家角色";
+  screenLocalSelect.classList.toggle("is-ai-mode", aiEnabled);
+
+  // 同步上方即時 VS 對決預覽條
+  const p1Meta = HERO_META[p1Hero] || HERO_META.spidey;
+  const p2Meta = HERO_META[p2HeroOverride] || HERO_META.cap;
+  const vsP1Portrait = document.getElementById("vs-p1-portrait");
+  const vsP2Portrait = document.getElementById("vs-p2-portrait");
+  const vsP1Name = document.getElementById("vs-p1-name");
+  const vsP2Name = document.getElementById("vs-p2-name");
+  const vsP1Type = document.getElementById("vs-p1-type");
+  const vsP2Type = document.getElementById("vs-p2-type");
+  const vsP2Tag = document.getElementById("vs-p2-tag");
+  if (vsP1Portrait) vsP1Portrait.src = `assets/${p1Meta.portraitKey}.png`;
+  if (vsP2Portrait) {
+    vsP2Portrait.src = `assets/${p2Meta.portraitKey}.png`;
+    vsP2Portrait.style.filter = p1Hero === p2HeroOverride ? p2Meta.mirrorFilter : "";
+  }
+  if (vsP1Name) vsP1Name.textContent = p1Meta.zhName;
+  if (vsP2Name) vsP2Name.textContent = p2Meta.zhName;
+  if (vsP1Type) vsP1Type.textContent = p1Meta.archetype;
+  if (vsP2Type) vsP2Type.textContent = p2Meta.archetype;
+  if (vsP2Tag) vsP2Tag.textContent = aiEnabled ? `CPU・${diffShort}` : "2P";
 
   screenLocalSelect.querySelectorAll(".hero-card-sm[data-slot='p1']").forEach((btn) => {
     btn.classList.toggle("selected-mine", btn.dataset.hero === p1Hero);

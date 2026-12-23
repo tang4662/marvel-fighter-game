@@ -4,7 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>漫威街頭格鬥：超級英雄決戰</title>
-  <link rel="stylesheet" href="style.css?v=20261213_9" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=20261224_1" />
 </head>
 <body>
   <div class="arcade-shell">
@@ -105,37 +108,96 @@
     <div class="modal-card">
       <!-- 畫面 1：資源加載中 -->
       <div id="screen-loading" class="lobby-step loading-screen">
+        <div class="loading-marquee">
+          <span class="arcade-kicker">MARVEL ARCADE EDITION</span>
+          <h2 class="loading-brand-title">漫威街頭格鬥</h2>
+        </div>
+
         <div class="loading-art">
           <img src="assets/battle_key_visual.png" alt="對打預覽圖" />
+          <div class="crt-scanlines" aria-hidden="true"></div>
+          <span class="crt-live-tag">LIVE PREVIEW</span>
         </div>
-        <h2 class="loading-title">⚡ 遊戲資源加載中...</h2>
-        <div class="loading-bar-track">
-          <div id="loading-bar-fill" class="loading-bar-fill" style="width: 0%;"></div>
+
+        <div class="loading-meter-wrap">
+          <div class="loading-meter-head">
+            <span class="loading-title">⚡ 遊戲資源載入中</span>
+            <span id="loading-pct-badge" class="loading-pct-badge">0%</span>
+          </div>
+          <div class="loading-bar-track">
+            <div id="loading-bar-fill" class="loading-bar-fill" style="width: 0%;"></div>
+          </div>
+          <p id="loading-status-text" class="status-pill loading-status-pill">正在載入角色精靈、音樂與語音 (0%)</p>
         </div>
-        <p id="loading-status-text" class="status-pill">正在載入角色精靈、音樂與語音 (0%)</p>
       </div>
 
       <!-- 畫面 2：選擇遊戲模式 -->
       <div id="screen-mode" class="lobby-step hidden">
         <div class="modal-top">
-          <h2>🎮 請選擇遊戲模式</h2>
-          <span class="mini-badge">所有模式皆可自由選角（可重複）</span>
+          <div class="modal-title-wrap">
+            <span class="arcade-step-tag">SELECT MODE</span>
+            <h2>選擇遊戲模式</h2>
+          </div>
+          <span class="mini-badge">自由選角・可重複選同英雄</span>
         </div>
+
         <div class="mode-grid">
-          <button id="mode-1p-ai" class="mode-card" type="button">
-            <span class="mode-icon">🤖</span>
+          <button id="mode-1p-ai" class="mode-card mode-card-cpu" type="button">
+            <span class="mode-code">1P VS CPU</span>
+            <span class="mode-icon-box" aria-hidden="true">
+              <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="10" y="13" width="28" height="22" rx="6" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="2.5"/>
+                <path d="M24 7V13" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+                <circle cx="24" cy="6" r="2.5" fill="#fbbf24"/>
+                <circle cx="18.5" cy="23" r="3" fill="currentColor"/>
+                <circle cx="29.5" cy="23" r="3" fill="currentColor"/>
+                <path d="M18 30H30" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M6 21V27M42 21V27" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+              </svg>
+            </span>
             <h3>1P 電腦對打</h3>
-            <p>單人挑戰電腦 AI（支援簡單／普通／困難三段難度），可自由選擇雙方角色與地圖。</p>
+            <p>單人挑戰電腦 AI，自由挑選英雄與場地</p>
+            <div class="mode-tags">
+              <span>簡單 / 普通 / 困難</span>
+            </div>
+            <span class="mode-cta">選擇模式 ▶</span>
           </button>
-          <button id="mode-2p-local" class="mode-card" type="button">
-            <span class="mode-icon">👥</span>
+
+          <button id="mode-2p-local" class="mode-card mode-card-2p" type="button">
+            <span class="mode-code">1P VS 2P</span>
+            <span class="mode-icon-box" aria-hidden="true">
+              <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="15.5" cy="16" r="5" fill="#f87171" fill-opacity="0.25" stroke="#f87171" stroke-width="2.5"/>
+                <path d="M7.5 34C7.5 28.8 11 25 15.5 25C20 25 23.5 28.8 23.5 34" stroke="#f87171" stroke-width="2.5" stroke-linecap="round"/>
+                <circle cx="32.5" cy="16" r="5" fill="#60a5fa" fill-opacity="0.25" stroke="#60a5fa" stroke-width="2.5"/>
+                <path d="M24.5 34C24.5 28.8 28 25 32.5 25C37 25 40.5 28.8 40.5 34" stroke="#60a5fa" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M21 11L27 17M27 11L21 17" stroke="#fbbf24" stroke-width="2.4" stroke-linecap="round"/>
+              </svg>
+            </span>
             <h3>2P 雙人對打</h3>
-            <p>兩位玩家共用鍵盤同機對決，1P 與 2P 皆可各自選擇蜘蛛人、美國隊長、浩克或鋼鐵人。</p>
+            <p>兩位玩家共用鍵盤，同機即時熱血對決</p>
+            <div class="mode-tags">
+              <span>雙人同屏對戰</span>
+            </div>
+            <span class="mode-cta">選擇模式 ▶</span>
           </button>
+
           <button id="mode-online" class="mode-card mode-card-online" type="button">
-            <span class="mode-icon">🌐</span>
+            <span class="mode-code">ONLINE VS</span>
+            <span class="mode-icon-box" aria-hidden="true">
+              <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="24" cy="24" r="14" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="2.5"/>
+                <ellipse cx="24" cy="24" rx="6.5" ry="14" stroke="currentColor" stroke-width="2.2"/>
+                <path d="M11 19H37M11 29H37" stroke="currentColor" stroke-width="2.2"/>
+                <circle cx="36" cy="12" r="4" fill="#fbbf24"/>
+              </svg>
+            </span>
             <h3>連線對打</h3>
-            <p>輸入 4 碼房號與朋友跨裝置（手機／平板／電腦）即時連線對戰。</p>
+            <p>輸入 4 碼房號，跨裝置與好友即時開戰</p>
+            <div class="mode-tags">
+              <span>手機 / 平板 / 電腦</span>
+            </div>
+            <span class="mode-cta">進入大廳 ▶</span>
           </button>
         </div>
       </div>
@@ -143,113 +205,144 @@
       <!-- 畫面 3A：1P電腦 / 2P雙人 角色選擇（雙方皆可重複選擇） -->
       <div id="screen-local-select" class="lobby-step hidden">
         <div class="modal-top">
-          <h2 id="local-select-title">選擇對戰角色</h2>
-          <button id="btn-back-from-local" class="btn-arcade" type="button">← 返回模式</button>
+          <div class="modal-title-wrap">
+            <span class="arcade-step-tag">CHARACTER &amp; STAGE</span>
+            <h2 id="local-select-title">選擇對戰角色</h2>
+          </div>
+          <button id="btn-back-from-local" class="btn-arcade btn-back" type="button">← 返回模式</button>
+        </div>
+
+        <!-- 雙方對決即時預覽條 -->
+        <div class="vs-faceoff-banner" aria-label="目前對戰組合預覽">
+          <div class="vs-fighter vs-p1">
+            <img id="vs-p1-portrait" src="assets/portrait_spidey.png" alt="1P 角色" />
+            <div class="vs-fighter-meta">
+              <span class="vs-side-tag p1">1P</span>
+              <strong id="vs-p1-name">蜘蛛人</strong>
+              <small id="vs-p1-type">機動飛行型</small>
+            </div>
+          </div>
+
+          <div class="vs-center-emblem">
+            <span class="vs-badge">VS</span>
+          </div>
+
+          <div class="vs-fighter vs-p2">
+            <div class="vs-fighter-meta">
+              <span id="vs-p2-tag" class="vs-side-tag p2">2P</span>
+              <strong id="vs-p2-name">美國隊長</strong>
+              <small id="vs-p2-type">盾牌防禦型</small>
+            </div>
+            <img id="vs-p2-portrait" src="assets/portrait_cap.png" alt="2P 角色" />
+          </div>
         </div>
 
         <div class="dual-select-grid">
           <!-- 1P 欄位 -->
-          <div class="select-col">
+          <div class="select-col select-col-p1">
             <div class="col-head p1-head">1P 玩家角色</div>
             <div class="col-cards">
               <button class="hero-card-sm selected-mine" data-slot="p1" data-hero="spidey" type="button">
                 <img src="assets/portrait_spidey.png" alt="蜘蛛人" />
-                <div>
+                <div class="hero-sm-body">
                   <h4>蜘蛛人</h4>
-                  <span class="hero-type">機動飛行型</span>
-                  <p>79% 感應防禦 · 空中 +15%</p>
+                  <span class="hero-type">機動飛行</span>
+                  <p>79% 閃防・空中 +15%</p>
                 </div>
               </button>
               <button class="hero-card-sm" data-slot="p1" data-hero="cap" type="button">
                 <img src="assets/portrait_cap.png" alt="美國隊長" />
-                <div>
+                <div class="hero-sm-body">
                   <h4>美國隊長</h4>
-                  <span class="hero-type">盾牌防禦型</span>
-                  <p>85% 盾防 · 蓄能 +20%</p>
+                  <span class="hero-type">盾牌防禦</span>
+                  <p>85% 盾防・蓄能 +20%</p>
                 </div>
               </button>
               <button class="hero-card-sm" data-slot="p1" data-hero="hulk" type="button">
                 <img src="assets/portrait_hulk.png" alt="浩克" />
-                <div>
+                <div class="hero-sm-body">
                   <h4>浩克</h4>
-                  <span class="hero-type">狂暴重裝型</span>
-                  <p>210 高血量 · 伽瑪狂怒 +16%</p>
+                  <span class="hero-type">狂暴重裝</span>
+                  <p>210 高血量・狂怒 +16%</p>
                 </div>
               </button>
               <button class="hero-card-sm" data-slot="p1" data-hero="ironman" type="button">
                 <img src="assets/portrait_ironman.png" alt="鋼鐵人" />
-                <div>
+                <div class="hero-sm-body">
                   <h4>鋼鐵人</h4>
-                  <span class="hero-type">浮空砲擊型</span>
-                  <p>推進懸浮 · 反應爐超載 +16%</p>
+                  <span class="hero-type">浮空砲擊</span>
+                  <p>推進懸浮・超載 +16%</p>
                 </div>
               </button>
             </div>
           </div>
 
           <!-- 2P / 電腦欄位 -->
-          <div class="select-col">
+          <div class="select-col select-col-p2">
             <div id="p2-col-head" class="col-head p2-head">電腦 AI 角色</div>
             <div class="col-cards">
               <button class="hero-card-sm" data-slot="p2" data-hero="spidey" type="button">
                 <img src="assets/portrait_spidey.png" alt="蜘蛛人" />
-                <div>
+                <div class="hero-sm-body">
                   <h4>蜘蛛人</h4>
-                  <span class="hero-type">機動飛行型</span>
-                  <p>79% 感應防禦 · 空中 +15%</p>
+                  <span class="hero-type">機動飛行</span>
+                  <p>79% 閃防・空中 +15%</p>
                 </div>
               </button>
               <button class="hero-card-sm selected-p2" data-slot="p2" data-hero="cap" type="button">
                 <img src="assets/portrait_cap.png" alt="美國隊長" />
-                <div>
+                <div class="hero-sm-body">
                   <h4>美國隊長</h4>
-                  <span class="hero-type">盾牌防禦型</span>
-                  <p>85% 盾防 · 蓄能 +20%</p>
+                  <span class="hero-type">盾牌防禦</span>
+                  <p>85% 盾防・蓄能 +20%</p>
                 </div>
               </button>
               <button class="hero-card-sm" data-slot="p2" data-hero="hulk" type="button">
                 <img src="assets/portrait_hulk.png" alt="浩克" />
-                <div>
+                <div class="hero-sm-body">
                   <h4>浩克</h4>
-                  <span class="hero-type">狂暴重裝型</span>
-                  <p>210 高血量 · 伽瑪狂怒 +16%</p>
+                  <span class="hero-type">狂暴重裝</span>
+                  <p>210 高血量・狂怒 +16%</p>
                 </div>
               </button>
               <button class="hero-card-sm" data-slot="p2" data-hero="ironman" type="button">
                 <img src="assets/portrait_ironman.png" alt="鋼鐵人" />
-                <div>
+                <div class="hero-sm-body">
                   <h4>鋼鐵人</h4>
-                  <span class="hero-type">浮空砲擊型</span>
-                  <p>推進懸浮 · 反應爐超載 +16%</p>
+                  <span class="hero-type">浮空砲擊</span>
+                  <p>推進懸浮・超載 +16%</p>
                 </div>
               </button>
             </div>
           </div>
         </div>
 
-        <p id="mirror-hint" class="mirror-hint hidden">⚡ 同角色鏡像對戰：2P 將自動啟用異色戰衣光效以便區分！</p>
+        <p id="mirror-hint" class="mirror-hint hidden">⚡ 同角色鏡像對戰：2P 自動啟用異色戰衣光效以便區分</p>
 
         <div id="ai-difficulty-bar" class="ai-difficulty-bar">
-          <span class="opt-label">🤖 電腦 AI 難度選擇（雙方角色血量與傷害完全公平，僅調整電腦反應與戰術）</span>
+          <div class="diff-bar-head">
+            <span class="opt-label">電腦 AI 難度</span>
+            <span class="opt-sub-hint">雙方血量與傷害公平，僅調整 AI 反應</span>
+          </div>
           <div class="ai-diff-pills" role="radiogroup" aria-label="電腦 AI 難度">
             <button class="diff-pill" data-diff="easy" type="button">
               <span class="diff-title">🌱 簡單</span>
-              <span class="diff-sub">新手練習・破綻較多</span>
+              <span class="diff-sub">新手練習</span>
             </button>
             <button class="diff-pill active" data-diff="normal" type="button">
               <span class="diff-title">⚔️ 普通</span>
-              <span class="diff-sub">標準對決・攻守均衡</span>
+              <span class="diff-sub">攻守均衡</span>
             </button>
             <button class="diff-pill" data-diff="hard" type="button">
               <span class="diff-title">🔥 困難</span>
-              <span class="diff-sub">王牌挑戰・精準反擊</span>
+              <span class="diff-sub">王牌挑戰</span>
             </button>
           </div>
         </div>
 
         <div class="battle-options-bar">
           <div class="opt-group">
-            <span class="opt-label">🗺️ 對戰地圖選擇</span>
+            <span class="opt-label">對戰場地</span>
             <div class="stage-pill-row" data-stage-picker="local">
               <button class="stage-pill active" data-stage="harbor" type="button">
                 <img src="assets/stage_bg.png" alt="港口碼頭" />
@@ -271,7 +364,7 @@
           </div>
 
           <div class="opt-group opt-group-items">
-            <span class="opt-label">💎 戰場空投道具（力量／時間／空間寶石・急救箱）</span>
+            <span class="opt-label">戰場道具</span>
             <button id="btn-toggle-items-local" class="item-toggle-btn is-on" type="button" aria-pressed="true">
               💎 隨機寶石／補給：開啟
             </button>
@@ -280,7 +373,7 @@
 
         <div class="ready-bar">
           <span id="local-matchup-preview" class="matchup-preview">1P 蜘蛛人 VS 電腦 美國隊長</span>
-          <button id="btn-start-local-fight" class="btn-arcade btn-primary btn-lg" type="button">⚔️ 開始對戰！</button>
+          <button id="btn-start-local-fight" class="btn-arcade btn-primary btn-lg btn-fight-go" type="button">⚔️ 開始對戰！</button>
         </div>
       </div>
 
@@ -402,6 +495,6 @@
   </div>
 
   <script src="libs/peerjs.min.js"></script>
-  <script src="game.js?v=20261213_9"></script>
+  <script src="game.js?v=20261224_1"></script>
 </body>
 </html>
