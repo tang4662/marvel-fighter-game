@@ -146,10 +146,9 @@ input, textarea {
 
 .stage-frame {
   position: relative;
-  width: fit-content;
+  width: 100%;
   max-width: 100%;
-  justify-self: center;
-  align-self: center;
+  align-self: stretch;
   min-width: 0;
   border-radius: 12px;
   overflow: hidden;
@@ -163,11 +162,11 @@ input, textarea {
 
 #game-canvas {
   display: block;
-  width: min(100%, calc((100dvh - 102px) * 960 / 580));
+  width: 100%;
   max-width: 100%;
   height: auto;
-  max-height: calc(100dvh - 102px);
-  aspect-ratio: 960 / 580;
+  max-height: calc(100dvh - 98px);
+  aspect-ratio: 1240 / 580;
   object-fit: contain;
   image-rendering: pixelated;
   image-rendering: crisp-edges;

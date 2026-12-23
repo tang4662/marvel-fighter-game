@@ -2091,8 +2091,8 @@ const gameState = {
   p2Wins: 0,
   winnerText: "",
   bannerText: "",
-  p1: createFighter("spidey", 250, 1),
-  p2: createFighter("cap", W - 250, -1),
+  p1: createFighter("spidey", Math.round(W * 0.30), 1),
+  p2: createFighter("cap", Math.round(W * 0.70), -1),
   projectiles: [],
   items: [],
   nextItemTimer: 9.0,
@@ -2166,8 +2166,8 @@ function resetRound(keepWins = true, keepResolvedStage = false) {
   }
   applyStageHeader();
   const p2Hero = sanitizeHero(p2HeroOverride || (p1Hero === "spidey" ? "cap" : "spidey"));
-  gameState.p1 = createFighter(p1Hero, 250, 1);
-  gameState.p2 = createFighter(p2Hero, W - 250, -1);
+  gameState.p1 = createFighter(p1Hero, Math.round(W * 0.30), 1);
+  gameState.p2 = createFighter(p2Hero, Math.round(W * 0.70), -1);
   gameState.projectiles = [];
   gameState.items = [];
   gameState.nextItemTimer = 8.5 + Math.random() * 2.5;
@@ -3921,8 +3921,8 @@ function drawArcadeHUD() {
   const { p1, p2 } = gameState;
   const barY = 28;
   const barH = 24;
-  const barW = 315;
   const centerGap = 76;
+  const barW = Math.min(440, Math.floor((W - centerGap - 168) / 2));
   const p1BarX = W / 2 - centerGap / 2 - barW;
   const p2BarX = W / 2 + centerGap / 2;
 
@@ -4210,9 +4210,9 @@ function drawArcadeHUD() {
 
   const py = stripY + 9;
   const pillH = 40;
-  const skillW = 82;
-  const gap = 6;
-  const superW = 192;
+  const gap = 8;
+  const skillW = Math.min(112, Math.floor((W - 28 - gap * 7 - 16) * 0.095));
+  const superW = Math.min(250, Math.floor((W - 28 - skillW * 6 - gap * 7 - 24) / 2));
 
   // 1P Cooldown Strip (Left)
   drawSkillPill(14, py, skillW, pillH, p1, "light", "F", "#f87171");
@@ -4314,7 +4314,13 @@ function render(nowMs) {
   const stKey = (STAGE_META[activeStageId] || STAGE_META.harbor).assetKey;
   const stImg = assets[stKey] || assets.stageBg;
   if (stImg && stImg.complete) {
-    ctx.drawImage(stImg, 0, 0, W, H);
+    // Cover-crop stage artwork horizontally to fill widescreen canvas without distortion
+    const bgScale = Math.max(W / stImg.width, H / stImg.height);
+    const dw = stImg.width * bgScale;
+    const dh = stImg.height * bgScale;
+    const dx = (W - dw) / 2;
+    const dy = (H - dh) * 0.86;
+    ctx.drawImage(stImg, dx, dy, dw, dh);
   } else {
     ctx.fillStyle = "#1e293b";
     ctx.fillRect(0, 0, W, H);
