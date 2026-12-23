@@ -22,7 +22,7 @@ body {
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  padding: clamp(6px, 1.4vw, 16px);
+  padding: clamp(4px, 0.8vw, 10px);
   -webkit-touch-callout: none;
 }
 
@@ -34,11 +34,11 @@ input, textarea {
 
 .arcade-shell {
   width: 100%;
-  max-width: 1420px;
+  max-width: 1720px;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: clamp(6px, 1.1vw, 12px);
+  gap: clamp(5px, 0.7vw, 8px);
   touch-action: pan-y;
 }
 
@@ -47,16 +47,23 @@ input, textarea {
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px 12px;
+  gap: 6px 12px;
   background: rgba(18, 24, 46, 0.92);
   border: 2px solid #394b82;
-  border-radius: 12px;
-  padding: clamp(8px, 1.2vw, 12px) clamp(10px, 1.8vw, 18px);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  border-radius: 10px;
+  padding: clamp(5px, 0.7vw, 8px) clamp(10px, 1.4vw, 16px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   max-width: 100%;
   user-select: none;
   -webkit-user-select: none;
   touch-action: pan-y;
+}
+
+.title-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
 }
 
 .title-group .badge {
@@ -68,11 +75,11 @@ input, textarea {
   border-radius: 999px;
   background: linear-gradient(90deg, #ff3d5a, #3b82f6);
   color: #fff;
-  margin-bottom: 3px;
+  margin-bottom: 0;
 }
 
 .title-group h1 {
-  font-size: clamp(16px, 2.4vw, 22px);
+  font-size: clamp(15px, 2vw, 20px);
   letter-spacing: 0.4px;
   text-shadow: 0 2px 0 #000;
 }
@@ -139,7 +146,10 @@ input, textarea {
 
 .stage-frame {
   position: relative;
-  width: 100%;
+  width: fit-content;
+  max-width: 100%;
+  justify-self: center;
+  align-self: center;
   min-width: 0;
   border-radius: 12px;
   overflow: hidden;
@@ -148,14 +158,16 @@ input, textarea {
   background: #000;
   display: flex;
   justify-content: center;
+  align-items: center;
 }
 
 #game-canvas {
   display: block;
-  width: 100%;
+  width: min(100%, calc((100dvh - 102px) * 960 / 580));
   max-width: 100%;
   height: auto;
-  max-height: 76dvh;
+  max-height: calc(100dvh - 102px);
+  aspect-ratio: 960 / 580;
   object-fit: contain;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
@@ -382,16 +394,19 @@ body.device-tablet .card {
 }
 
 body.device-tablet #game-canvas {
-  max-height: 54dvh;
+  width: 100%;
+  max-height: 60dvh;
 }
 
 body.device-phone #game-canvas {
-  max-height: 45dvh;
+  width: 100%;
+  max-height: 50dvh;
 }
 
 body.device-phone.is-landscape #game-canvas,
 body.device-tablet.is-landscape #game-canvas {
-  max-height: 58dvh;
+  width: 100%;
+  max-height: 64dvh;
 }
 
 body.device-phone .touch-cluster,
@@ -609,8 +624,8 @@ body.device-phone .arena-stage-row .p2-card {
 
 @media (min-width: 900px) {
   body:not(.device-phone) .arena-stage-row {
-    grid-template-columns: clamp(168px, 16vw, 215px) minmax(0, 1fr) clamp(168px, 16vw, 215px);
-    gap: 12px;
+    grid-template-columns: clamp(148px, 12.2vw, 184px) minmax(0, 1fr) clamp(148px, 12.2vw, 184px);
+    gap: 10px;
     align-items: stretch;
   }
 
@@ -677,12 +692,12 @@ kbd {
 
 .tip-bar {
   text-align: center;
-  font-size: 12.5px;
+  font-size: 12px;
   color: #cbd5e1;
   background: rgba(16, 22, 42, 0.85);
   border: 1px solid #334155;
   border-radius: 8px;
-  padding: 7px 12px;
+  padding: 4px 10px;
 }
 
 /* ============================================================================
