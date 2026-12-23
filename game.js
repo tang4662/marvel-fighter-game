@@ -304,7 +304,7 @@ const ASSET_PATHS = {
   stageBg: "assets/stage_bg.png",
   stageTower: "assets/stage_tower.png",
   stageHelicarrier: "assets/stage_helicarrier.png",
-  keyVisual: "assets/battle_key_visual.png",
+  keyVisual: "assets/battle_key_visual.png?v=20261224_2",
   portrait_spidey: "assets/portrait_spidey.png",
   portrait_cap: "assets/portrait_cap.png",
   portrait_hulk: "assets/portrait_hulk.png",
@@ -4239,10 +4239,10 @@ function drawTitleOverlay(timeSec) {
   // Showcase Nano Banana 3 generated Battle Key Visual
   const kv = assets.keyVisual;
   if (kv && kv.complete) {
-    const kw = 520;
-    const kh = 390;
+    const kw = 640;
+    const kh = 360;
     const kx = (W - kw) / 2;
-    const ky = 48;
+    const ky = 52;
     ctx.fillStyle = "#000";
     ctx.fillRect(kx - 6, ky - 6, kw + 12, kh + 12);
     ctx.drawImage(kv, kx, ky, kw, kh);
