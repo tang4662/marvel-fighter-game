@@ -57,6 +57,50 @@ const COMBAT_CONFIG = {
       hard:   { base: 0.28, vsBlock: 0.70, tech: 0.58 },
     },
   },
+  // 完美防禦（Just Guard / Parry）：命中前瞬間舉防觸發金光反彈、零傷、+25%氣力
+  parry: {
+    window: 0.13,       // 舉防後判定為完美防禦的時間窗（秒，130ms）
+    meterGain: 25,      // 完美防禦立即獲得氣力
+    hitstop: 0.10,      // 完美防禦頓幀（秒）
+    attackerStun: 0.24, // 近戰被完美彈開時攻擊方硬直（秒）
+  },
+  // 大招特寫演出（Super Cut-In）
+  superCutin: {
+    duration: 1.05, // 特寫橫幅總顯示時間（秒，清楚看清大招名稱）
+    freeze: 0.62,   // 發動大招瞬間暗場停頓時間（秒）
+  },
+  // 雙擊方向衝刺／後撤閃避（AA / DD 或 ←← / →→）
+  dash: {
+    doubleTapWindow: 0.26, // 雙擊判定時間窗（秒）
+    duration: 0.16,        // 衝刺持續時間（秒）
+    cooldown: 0.48,        // 衝刺冷卻（秒）
+    forwardVx: 720,        // 前衝速度
+    backVx: 660,           // 後撤速度
+  },
+  // 六顆無限寶石參數（力量／時間／空間／靈魂／現實／心靈）
+  stones: {
+    soulDuration: 7.0,     // 靈魂寶石：攻擊吸血持續秒數
+    soulLifesteal: 0.40,   // 靈魂寶石：吸血比例（40%）
+    realityDuration: 6.5,  // 現實寶石：幻影增傷持續秒數
+    realityDamageMult: 1.20, // 現實寶石：攻擊 +20%
+    mindDuration: 3.5,     // 心靈寶石：對手方向反轉秒數
+    mindMeterGain: 15,     // 心靈寶石：拾取者額外獲得氣力
+  },
+  // 三張地圖專屬機關參數
+  stageGimmicks: {
+    harborCrateInterval: 11.0, // 港口碼頭：補強木箱空投間隔（秒）
+    harborCrateHeal: 22,       // 打爆木箱回血
+    harborCrateMeter: 25,      // 打爆木箱回氣力
+    towerZoneInterval: 12.5,   // 大廈頂樓：充能區出現間隔（秒）
+    towerZoneDuration: 6.5,    // 充能區持續時間（秒）
+    towerZoneRadius: 88,       // 充能區半徑（px）
+    towerMeterPerSec: 18,      // 站在充能區每秒回氣力
+    heliWindInterval: 12.0,    // 空天母艦：強風間隔（秒）
+    heliWindWarn: 1.5,         // 強風預警時間（秒）
+    heliWindDuration: 4.5,     // 強風持續時間（秒）
+    heliWindGroundPush: 72,    // 地面推力（px/s）
+    heliWindAirPush: 155,      // 空中推力（px/s）
+  },
 };
 
 // UI Buttons & Pre-Game Modals
@@ -629,8 +673,8 @@ const net = {
   snapTick: 0,
   pendingEvents: [],
   remoteHeld: { left: false, right: false, jumpHeld: false, block: false },
-  remoteLatch: { jump: false, light: false, heavy: false, special: false, superMove: false, throwMove: false },
-  guestLatch: { jump: false, light: false, heavy: false, special: false, superMove: false, throwMove: false },
+  remoteLatch: { jump: false, light: false, heavy: false, special: false, superMove: false, throwMove: false, dashDir: 0 },
+  guestLatch: { jump: false, light: false, heavy: false, special: false, superMove: false, throwMove: false, dashDir: 0 },
   lastSentHeld: { left: false, right: false, jumpHeld: false, block: false },
   connectTimeout: null,
 };
@@ -801,6 +845,7 @@ function wireConnection(conn, beforeOpen = null) {
       if (s.special) net.remoteLatch.special = true;
       if (s.superMove) net.remoteLatch.superMove = true;
       if (s.throwMove) net.remoteLatch.throwMove = true;
+      if (s.dashDir) net.remoteLatch.dashDir = s.dashDir;
     } else if (msg.type === "snap" && net.role === "guest") {
       applySnapshotFromHost(msg);
     } else if ((msg.type === "rematch" || msg.type === "rematch_vote") && net.role === "host") {
@@ -971,6 +1016,9 @@ function buildSnapshot() {
     powerBuffTimer: Math.round((f.powerBuffTimer || 0) * 100) / 100,
     timeBuffTimer: Math.round((f.timeBuffTimer || 0) * 100) / 100,
     spaceBuffTimer: Math.round((f.spaceBuffTimer || 0) * 100) / 100,
+    soulBuffTimer: Math.round((f.soulBuffTimer || 0) * 100) / 100,
+    realityBuffTimer: Math.round((f.realityBuffTimer || 0) * 100) / 100,
+    mindConfuseTimer: Math.round((f.mindConfuseTimer || 0) * 100) / 100,
     slowTimer: Math.round(f.slowTimer * 100) / 100,
     isRegening: f.isRegening,
     isGliding: f.isGliding,
@@ -1030,6 +1078,20 @@ function buildSnapshot() {
       landed: !!it.landed,
       life: Math.round(it.life * 10) / 10,
     })),
+    stageGimmick: gameState.stageGimmick
+      ? {
+          kind: gameState.stageGimmick.kind,
+          x: Math.round(gameState.stageGimmick.x || 0),
+          y: Math.round(gameState.stageGimmick.y || 0),
+          hp: gameState.stageGimmick.hp || 0,
+          landed: !!gameState.stageGimmick.landed,
+          active: !!gameState.stageGimmick.active,
+          warning: !!gameState.stageGimmick.warning,
+          dir: gameState.stageGimmick.dir || 1,
+          timer: Math.round((gameState.stageGimmick.timer || 0) * 10) / 10,
+          radius: gameState.stageGimmick.radius || 88,
+        }
+      : null,
     events,
   };
 }
@@ -1070,6 +1132,9 @@ function applySnapshotFromHost(snap) {
     target.powerBuffTimer = src.powerBuffTimer || 0;
     target.timeBuffTimer = src.timeBuffTimer || 0;
     target.spaceBuffTimer = src.spaceBuffTimer || 0;
+    target.soulBuffTimer = src.soulBuffTimer || 0;
+    target.realityBuffTimer = src.realityBuffTimer || 0;
+    target.mindConfuseTimer = src.mindConfuseTimer || 0;
     target.slowTimer = src.slowTimer;
     target.isRegening = src.isRegening;
     target.isGliding = src.isGliding;
@@ -1128,6 +1193,7 @@ function applySnapshotFromHost(snap) {
   gameState.p2 = applyF(gameState.p2, snap.p2);
   gameState.projectiles = snap.projectiles || [];
   gameState.items = snap.items || [];
+  gameState.stageGimmick = snap.stageGimmick || null;
   if (typeof snap.paused === "boolean" && snap.paused !== gameState.paused) {
     setPaused(snap.paused, true);
   } else {
@@ -1147,6 +1213,8 @@ function applySnapshotFromHost(snap) {
         gameState.shake = Math.max(gameState.shake, ev.sh || 0);
       } else if (ev.k === "shake") {
         gameState.shake = Math.max(gameState.shake, ev.sh || 0);
+      } else if (ev.k === "cutin") {
+        triggerSuperCutin(ev.h, ev.sd, ev.nm, true);
       }
     }
   }
@@ -1466,13 +1534,15 @@ function updateMovelistUI() {
     const mirrorNote = p1Id === p2Id ? " · 鏡像異色區分" : "";
     const stName = (STAGE_META[activeStageId] || STAGE_META.harbor).zhName;
     const itemNote = itemsEnabled ? "💎 隨機寶石空投：開" : "🚫 無道具純技術";
-    movelistTip.innerHTML = `💡 <strong>1P ${heroLabel[p1Id]} VS ${p2Who} ${heroLabel[p2Id]}</strong>${mirrorNote} · 📍 ${stName} · ${itemNote} · 停戰 2.6 秒回血 · 按 <kbd>P</kbd>/<kbd>Esc</kbd> 暫停`;
+    movelistTip.innerHTML = `💡 <strong>1P ${heroLabel[p1Id]} VS ${p2Who} ${heroLabel[p2Id]}</strong>${mirrorNote} · 📍 ${stName} · ${itemNote} · 雙擊方向衝刺 · 瞬間舉防完美防禦 · 按 <kbd>P</kbd>/<kbd>Esc</kbd> 暫停`;
   }
 }
 
 const PREVENT_SCROLL_CODES = new Set([
   "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"
 ]);
+
+const lastDirTapMs = {};
 
 window.addEventListener("keydown", (e) => {
   if (pregameModal && !pregameModal.classList.contains("hidden")) return;
@@ -1490,6 +1560,17 @@ window.addEventListener("keydown", (e) => {
 
   if (!keysDown.has(e.code)) {
     keysJustPressed.add(e.code);
+    // 雙擊方向鍵觸發衝刺／後撤閃避（AA / DD / ←← / →→）
+    if (e.code === "KeyA" || e.code === "KeyD" || e.code === "ArrowLeft" || e.code === "ArrowRight") {
+      const now = performance.now();
+      const prev = lastDirTapMs[e.code] || 0;
+      if (now - prev <= COMBAT_CONFIG.dash.doubleTapWindow * 1000) {
+        keysJustPressed.add(`Dash_${e.code}`);
+        lastDirTapMs[e.code] = 0;
+      } else {
+        lastDirTapMs[e.code] = now;
+      }
+    }
   }
   keysDown.add(e.code);
 
@@ -2275,7 +2356,8 @@ function createFighter(id, x, facing) {
     currentMoveKey: null,
     moveElapsed: 0,
     moveHasHit: false,
-    cooldowns: { light: 0, heavy: 0, special: 0, super: 0, throw: 0 },
+    cooldowns: { light: 0, heavy: 0, special: 0, super: 0, throw: 0, dash: 0 },
+    blockHoldElapsed: 0,
     hasShield: true, // Cap temporarily loses shield while it flies
     shieldChargedTimer: 0, // Cap passive: blocking empowers next shield attack +20%
     spiderSenseTimer: 0, // Spidey passive: blocking empowers next attack +15%
@@ -2288,6 +2370,9 @@ function createFighter(id, x, facing) {
     powerBuffTimer: 0,
     timeBuffTimer: 0,
     spaceBuffTimer: 0,
+    soulBuffTimer: 0,
+    realityBuffTimer: 0,
+    mindConfuseTimer: 0,
     slowTimer: 0,
     combatIdleTimer: 0,
     isRegening: false,
@@ -2325,8 +2410,11 @@ const gameState = {
   projectiles: [],
   items: [],
   nextItemTimer: 9.0,
+  stageGimmick: null,
+  nextStageGimmickTimer: 7.5,
   particles: [],
   callouts: [],
+  superCutin: null,
   matchStats: {
     p1MaxCombo: 0,
     p2MaxCombo: 0,
@@ -2430,12 +2518,15 @@ function resetRound(keepWins = true, keepResolvedStage = false) {
   gameState.projectiles = [];
   gameState.items = [];
   gameState.nextItemTimer = 8.5 + Math.random() * 2.5;
+  gameState.stageGimmick = null;
+  gameState.nextStageGimmickTimer = 6.5 + Math.random() * 2.0;
   gameState.particles = [];
   gameState.callouts = [];
   gameState.timer = 99;
   gameState.hitstop = 0;
   gameState.shake = 0;
   gameState.flashAlpha = 0;
+  gameState.superCutin = null;
   gameState.phase = "intro";
   gameState.phaseTimer = 1.95;
   gameState.bannerText = gameState.round === 3 ? "FINAL ROUND" : `ROUND ${gameState.round}`;
@@ -2492,6 +2583,20 @@ function spawnCallout(text, x, y, color = "#fef08a", scale = 1, fromNet = false)
   });
 }
 
+function triggerSuperCutin(heroId, side, moveName, fromNet = false) {
+  if (!fromNet) {
+    queueNetEvent({ k: "cutin", h: heroId, sd: side, nm: moveName });
+  }
+  const dur = COMBAT_CONFIG.superCutin.duration;
+  gameState.superCutin = {
+    heroId: sanitizeHero(heroId),
+    side,
+    moveName,
+    timer: dur,
+    duration: dur,
+  };
+}
+
 // ============================================================================
 // Combat & Damage Resolution
 // ============================================================================
@@ -2519,6 +2624,10 @@ function applyDamage(
   if (attacker.powerBuffTimer > 0) {
     dmg = Math.round(dmg * 1.25);
   }
+  // Reality Stone buff: +20% reality echo damage!
+  if (attacker.realityBuffTimer > 0) {
+    dmg = Math.round(dmg * COMBAT_CONFIG.stones.realityDamageMult);
+  }
   // Spider-Man passive: +15% aerial strike bonus!
   if (attacker.id === "spidey" && attacker.y < GROUND_Y - 18 && !isProjectile) {
     dmg = Math.round(dmg * 1.15);
@@ -2538,6 +2647,37 @@ function applyDamage(
     const spideySenseBlock = defender.id === "spidey";
     const hulkGuard = defender.id === "hulk";
     const ironGuard = defender.id === "ironman";
+    const isPerfectGuard = (defender.blockHoldElapsed || 0) <= COMBAT_CONFIG.parry.window;
+
+    if (isPerfectGuard) {
+      // 完美防禦（Just Guard / Parry）：零扣血、零擊退、+25% 氣力、金光反彈！
+      defender.vx = 0;
+      defender.meter = Math.min(defender.maxMeter, defender.meter + COMBAT_CONFIG.parry.meterGain);
+      if (capShieldActive) defender.shieldChargedTimer = 2.5;
+      else if (spideySenseBlock) defender.spiderSenseTimer = 2.1;
+      else if (hulkGuard) defender.rageTimer = 2.5;
+      else if (ironGuard) defender.arcChargeTimer = 2.6;
+
+      if (!isProjectile && attacker.alive) {
+        attacker.state = "hit";
+        attacker.stateTimer = COMBAT_CONFIG.parry.attackerStun;
+        attacker.currentMove = null;
+        attacker.currentMoveKey = null;
+        attacker.vx = -Math.sign(defender.x - attacker.x || attacker.facing) * 190;
+      }
+
+      gameState.hitstop = Math.max(gameState.hitstop, COMBAT_CONFIG.parry.hitstop);
+      gameState.flashAlpha = 0.28;
+      gameState.flashColor = "#fde047";
+      queueNetEvent({ k: "flash", a: 0.28, c: "#fde047", sh: 6 });
+      playTone({ freq: 880, endFreq: 1420, duration: 0.16, type: "triangle", gain: 0.22 });
+      playTone({ freq: 520, endFreq: 1040, duration: 0.12, type: "sine", gain: 0.16 });
+      spawnSparks(hitX, hitY, "#fde047", 24, 360);
+      spawnSparks(hitX, hitY, "#ffffff", 10, 260);
+      spawnCallout("★ 完美防禦！+25%氣力", defender.x, defender.y - 196, "#fde047", 1.15);
+      return true;
+    }
+
     const red = capShieldActive ? 0.85 : defender.id === "cap" ? 0.62 : defender.blockReduction;
 
     const zeroChip =
@@ -2590,8 +2730,17 @@ function applyDamage(
 
   // Clean Hit!
   defender.hp = Math.max(0, defender.hp - dmg);
-  attacker.meter = Math.min(attacker.maxMeter, attacker.meter + (isHeavy ? 14 : 10));
+  attacker.meter = Math.min(attacker.maxMeter, attacker.meter + (isHeavy ? 14 : 10) + (attacker.realityBuffTimer > 0 ? 6 : 0));
   defender.meter = Math.min(defender.maxMeter, defender.meter + 12);
+
+  // Soul Stone lifesteal (+40% of damage dealt)
+  if (attacker.soulBuffTimer > 0 && attacker.alive && attacker.hp < attacker.maxHp) {
+    const heal = Math.max(2, Math.round(dmg * COMBAT_CONFIG.stones.soulLifesteal));
+    attacker.hp = Math.min(attacker.maxHp, attacker.hp + heal);
+    attacker.trailHp = Math.max(attacker.trailHp, attacker.hp);
+    spawnSparks(attacker.x, attacker.y - 105, "#fb923c", 7, 170);
+    spawnCallout(`+${heal} 靈魂吸血`, attacker.x, attacker.y - 210, "#fdba74", 0.88);
+  }
 
   // Update attacker combo & break defender's active combo
   attacker.comboCount++;
@@ -2739,7 +2888,8 @@ function startMove(fighter, moveKey) {
     fighter.meter = 0;
     gameState.flashAlpha = 0.65;
     gameState.flashColor = HERO_META[fighter.id].flashColor;
-    gameState.hitstop = COMBAT_CONFIG.hitstop.superFreeze;
+    gameState.hitstop = COMBAT_CONFIG.superCutin.freeze;
+    triggerSuperCutin(fighter.id, voiceCh, move.name);
     if (fighter.id === "ironman") sfx.unibeam();
     else if (fighter.id === "hulk") sfx.hulkSmash();
     else sfx.superMove();
@@ -2799,6 +2949,12 @@ function getLocalTouchAndWasdInput(alsoArrows = false) {
     special: keysJustPressed.has("KeyH") || touchJustPressed.special || (alsoArrows && (keysJustPressed.has("KeyL") || keysJustPressed.has("Numpad3"))),
     superMove: keysJustPressed.has("KeyR") || touchJustPressed.superMove || (alsoArrows && (keysJustPressed.has("KeyU") || keysJustPressed.has("Numpad0"))),
     throwMove: keysJustPressed.has("KeyT") || touchJustPressed.throwMove || (alsoArrows && (keysJustPressed.has("KeyI") || keysJustPressed.has("Numpad4"))),
+    dashDir:
+      (keysJustPressed.has("Dash_KeyA") || (alsoArrows && keysJustPressed.has("Dash_ArrowLeft")))
+        ? -1
+        : (keysJustPressed.has("Dash_KeyD") || (alsoArrows && keysJustPressed.has("Dash_ArrowRight")))
+          ? 1
+          : 0,
   };
 }
 
@@ -2818,6 +2974,7 @@ function getPlayerInput(playerKey) {
       special: net.remoteLatch.special,
       superMove: net.remoteLatch.superMove,
       throwMove: net.remoteLatch.throwMove,
+      dashDir: net.remoteLatch.dashDir || 0,
     };
     net.remoteLatch.jump = false;
     net.remoteLatch.light = false;
@@ -2825,6 +2982,7 @@ function getPlayerInput(playerKey) {
     net.remoteLatch.special = false;
     net.remoteLatch.superMove = false;
     net.remoteLatch.throwMove = false;
+    net.remoteLatch.dashDir = 0;
     return out;
   }
   if (aiEnabled) {
@@ -2841,6 +2999,7 @@ function getPlayerInput(playerKey) {
     special: keysJustPressed.has("KeyL") || keysJustPressed.has("Numpad3"),
     superMove: keysJustPressed.has("KeyU") || keysJustPressed.has("Numpad0"),
     throwMove: keysJustPressed.has("KeyI") || keysJustPressed.has("Numpad4"),
+    dashDir: keysJustPressed.has("Dash_ArrowLeft") ? -1 : keysJustPressed.has("Dash_ArrowRight") ? 1 : 0,
   };
 }
 
@@ -2877,6 +3036,7 @@ function computeAiInput(ai = gameState.p2, foe = gameState.p1, dt = 1 / 60, diff
     special: false,
     superMove: false,
     throwMove: false,
+    dashDir: 0,
   };
 
   if (gameState.phase !== "fighting" || !ai.alive) return res;
@@ -3190,7 +3350,25 @@ function updateFighter(f, opp, input, dt) {
   if (f.powerBuffTimer > 0) f.powerBuffTimer = Math.max(0, f.powerBuffTimer - dt);
   if (f.timeBuffTimer > 0) f.timeBuffTimer = Math.max(0, f.timeBuffTimer - dt);
   if (f.spaceBuffTimer > 0) f.spaceBuffTimer = Math.max(0, f.spaceBuffTimer - dt);
+  if (f.soulBuffTimer > 0) f.soulBuffTimer = Math.max(0, f.soulBuffTimer - dt);
+  if (f.realityBuffTimer > 0) {
+    f.realityBuffTimer = Math.max(0, f.realityBuffTimer - dt);
+    if (f.alive && Math.random() < 0.22) {
+      f.afterimages.push({ x: f.x - f.facing * 12, y: f.y, facing: f.facing, pose: getFighterSpriteKey(f), alpha: 0.42 });
+    }
+  }
+  if (f.mindConfuseTimer > 0) f.mindConfuseTimer = Math.max(0, f.mindConfuseTimer - dt);
   if (f.turnCooldown > 0) f.turnCooldown = Math.max(0, f.turnCooldown - dt);
+
+  // Mind Stone confusion: swap left/right & dashDir!
+  if (f.mindConfuseTimer > 0 && input) {
+    input = {
+      ...input,
+      left: input.right,
+      right: input.left,
+      dashDir: input.dashDir ? -input.dashDir : 0,
+    };
+  }
   if (f.comboPopTimer > 0) {
     f.comboPopTimer = Math.max(0, f.comboPopTimer - dt);
   }
@@ -3307,6 +3485,28 @@ function updateFighter(f, opp, input, dt) {
       f.vx *= 0.82;
     }
     if (f.stateTimer <= 0 && f.y >= GROUND_Y - 1) {
+      f.state = "idle";
+      f.vx = 0;
+    }
+    f.x = Math.max(STAGE_LEFT, Math.min(STAGE_RIGHT, f.x));
+    return;
+  }
+
+  if (f.state === "dash") {
+    f.stateTimer -= dt;
+    f.blockHoldElapsed = 0;
+    f.vx *= 0.92;
+    f.vy += GRAVITY * dt;
+    f.x += f.vx * dt;
+    f.y += f.vy * dt;
+    if (f.y >= GROUND_Y) {
+      f.y = GROUND_Y;
+      f.vy = 0;
+    }
+    if (Math.random() < 0.72) {
+      f.afterimages.push({ x: f.x, y: f.y, facing: f.facing, pose: HERO_META[f.id].idleKey, alpha: 0.48 });
+    }
+    if (f.stateTimer <= 0) {
       f.state = "idle";
       f.vx = 0;
     }
@@ -3518,31 +3718,56 @@ function updateFighter(f, opp, input, dt) {
   // Normal control during fighting phase
   f.isGliding = false;
   if (gameState.phase === "fighting" && f.alive) {
+    if (input.dashDir && f.y >= GROUND_Y - 2 && (f.cooldowns.dash || 0) <= 0) {
+      const cfg = COMBAT_CONFIG.dash;
+      const isForward = input.dashDir === f.facing;
+      f.state = "dash";
+      f.stateTimer = cfg.duration;
+      f.cooldowns.dash = cfg.cooldown;
+      f.blockHoldElapsed = 0;
+      f.vx = input.dashDir * (isForward ? cfg.forwardVx : cfg.backVx) * speedMult;
+      f.vy = 0;
+      playTone({ freq: isForward ? 260 : 320, endFreq: isForward ? 520 : 180, duration: 0.1, type: "triangle", gain: 0.11 });
+      spawnSparks(f.x, GROUND_Y - 18, isForward ? "#38bdf8" : "#e2e8f0", 8, 210);
+      spawnCallout(isForward ? "衝刺!" : "後撤!", f.x, f.y - 175, isForward ? "#38bdf8" : "#e2e8f0", 0.85);
+      return;
+    }
     if (input.throwMove && f.y >= GROUND_Y - 2 && (f.cooldowns.throw || 0) <= 0) {
+      f.blockHoldElapsed = 0;
       attemptThrow(f, opp);
       return;
     }
     if (input.superMove && f.meter >= f.maxMeter && f.cooldowns.super <= 0) {
+      f.blockHoldElapsed = 0;
       startMove(f, "super");
       return;
     }
     if (input.special && f.cooldowns.special <= 0 && !(f.id === "cap" && !f.hasShield)) {
+      f.blockHoldElapsed = 0;
       startMove(f, "special");
       return;
     }
     if (input.heavy && f.cooldowns.heavy <= 0) {
+      f.blockHoldElapsed = 0;
       startMove(f, "heavy");
       return;
     }
     if (input.light && f.cooldowns.light <= 0) {
+      f.blockHoldElapsed = 0;
       startMove(f, "light");
       return;
     }
 
     if (input.block && f.y >= GROUND_Y - 1) {
+      if (f.state !== "block") {
+        f.blockHoldElapsed = 0;
+      } else {
+        f.blockHoldElapsed += dt;
+      }
       f.state = "block";
       f.vx = 0;
     } else {
+      f.blockHoldElapsed = 0;
       let moveX = 0;
       if (input.left) moveX -= 1;
       if (input.right) moveX += 1;
@@ -3702,6 +3927,9 @@ const ITEM_META = {
   power: { label: "力量寶石", sub: "攻擊+25%", color: "#c084fc", core: "#f5d0fe", glow: "#9333ea", shape: "gem" },
   time: { label: "時間寶石", sub: "急速冷卻", color: "#4ade80", core: "#dcfce7", glow: "#16a34a", shape: "gem" },
   space: { label: "空間寶石", sub: "神速+氣力", color: "#38bdf8", core: "#e0f2fe", glow: "#0284c7", shape: "gem" },
+  soul: { label: "靈魂寶石", sub: "攻擊吸血", color: "#fb923c", core: "#ffedd5", glow: "#ea580c", shape: "gem" },
+  reality: { label: "現實寶石", sub: "幻影+20%傷", color: "#f43f5e", core: "#ffe4e6", glow: "#e11d48", shape: "gem" },
+  mind: { label: "心靈寶石", sub: "反轉對手", color: "#facc15", core: "#fef9c3", glow: "#ca8a04", shape: "gem" },
   medkit: { label: "神盾補給", sub: "+32HP補給", color: "#fb7185", core: "#ffffff", glow: "#e11d48", shape: "crate" },
 };
 
@@ -3711,8 +3939,8 @@ function spawnDropItem(forcedKind = null, forcedX = null) {
   if (!kind || !ITEM_META[kind]) {
     const hurtSomeone = p1.hp < p1.maxHp * 0.82 || p2.hp < p2.maxHp * 0.82;
     const pool = hurtSomeone
-      ? ["power", "time", "space", "medkit"]
-      : ["power", "time", "space", "power", "time", "space", "medkit"];
+      ? ["power", "time", "space", "soul", "reality", "mind", "medkit"]
+      : ["power", "time", "space", "soul", "reality", "mind", "power", "soul", "medkit"];
     kind = pool[Math.floor(Math.random() * pool.length)];
   }
   let bestX = W / 2;
@@ -3760,6 +3988,21 @@ function applyItemPickup(fighter, kind) {
     fighter.meter = Math.min(fighter.maxMeter, fighter.meter + 45);
     fighter.spaceBuffTimer = 6.0;
     spawnCallout("🔵 空間寶石！氣力+45%・神速", fighter.x, fighter.y - 195, "#38bdf8", 1.05);
+  } else if (kind === "soul") {
+    fighter.soulBuffTimer = COMBAT_CONFIG.stones.soulDuration;
+    spawnCallout("🟠 靈魂寶石！攻擊吸血 40%", fighter.x, fighter.y - 195, "#fb923c", 1.05);
+  } else if (kind === "reality") {
+    fighter.realityBuffTimer = COMBAT_CONFIG.stones.realityDuration;
+    spawnCallout("🔴 現實寶石！幻影連擊 +20%", fighter.x, fighter.y - 195, "#f43f5e", 1.05);
+  } else if (kind === "mind") {
+    const opp = fighter === gameState.p1 ? gameState.p2 : gameState.p1;
+    fighter.meter = Math.min(fighter.maxMeter, fighter.meter + COMBAT_CONFIG.stones.mindMeterGain);
+    if (opp && opp.alive) {
+      opp.mindConfuseTimer = COMBAT_CONFIG.stones.mindDuration;
+      spawnSparks(opp.x, opp.y - 145, "#facc15", 18, 280);
+      spawnCallout("🌀 方向反轉！", opp.x, opp.y - 195, "#facc15", 1.1);
+    }
+    spawnCallout("🟡 心靈寶石！干擾對手心智", fighter.x, fighter.y - 195, "#fde047", 1.05);
   } else if (kind === "medkit") {
     const missing = Math.max(0, fighter.maxHp - fighter.hp);
     if (missing >= 4) {
@@ -3820,6 +4063,174 @@ function updateItems(dt) {
   }
 }
 
+// ============================================================================
+// Stage-Specific Gimmicks (三張地圖專屬機關)
+// ============================================================================
+function hitHarborCrate(attacker, heavy = false) {
+  const g = gameState.stageGimmick;
+  if (!g || g.kind !== "harbor_crate" || !g.landed || g.hp <= 0) return false;
+  g.hp -= heavy ? 2 : 1;
+  sfx.block();
+  spawnSparks(g.x, g.y - 26, "#f59e0b", 12, 240);
+  if (g.hp <= 0) {
+    const cfg = COMBAT_CONFIG.stageGimmicks;
+    if (attacker && attacker.alive) {
+      attacker.hp = Math.min(attacker.maxHp, attacker.hp + cfg.harborCrateHeal);
+      attacker.trailHp = Math.max(attacker.trailHp, attacker.hp);
+      attacker.meter = Math.min(attacker.maxMeter, attacker.meter + cfg.harborCrateMeter);
+      spawnCallout(`📦 破箱補給！+${cfg.harborCrateHeal}HP・+${cfg.harborCrateMeter}%氣力`, g.x, g.y - 82, "#fde047", 1.05);
+    }
+    sfx.heavyHit();
+    spawnSparks(g.x, g.y - 26, "#fbbf24", 24, 360);
+    spawnSparks(g.x, g.y - 26, "#b45309", 16, 300);
+    gameState.stageGimmick = null;
+    gameState.nextStageGimmickTimer = COMBAT_CONFIG.stageGimmicks.harborCrateInterval;
+    return true;
+  } else {
+    spawnCallout("📦 木箱受損!", g.x, g.y - 72, "#fcd34d", 0.9);
+    return true;
+  }
+}
+
+function updateStageGimmick(dt) {
+  if (gameState.phase !== "fighting") return;
+  const cfg = COMBAT_CONFIG.stageGimmicks;
+  const g = gameState.stageGimmick;
+
+  if (!g) {
+    gameState.nextStageGimmickTimer -= dt;
+    if (gameState.nextStageGimmickTimer <= 0) {
+      const randX = Math.round(240 + Math.random() * (W - 480));
+      if (activeStageId === "harbor") {
+        gameState.stageGimmick = {
+          kind: "harbor_crate",
+          x: randX,
+          y: 72,
+          hp: 2,
+          landed: false,
+          active: true,
+          timer: 14.0,
+          hitCooldown: 0,
+        };
+        sfx.itemSpawn();
+        spawnCallout("🏗️ 港口補強木箱空投！(打爆補血+氣力)", randX, 118, "#fbbf24", 0.95);
+      } else if (activeStageId === "tower") {
+        gameState.stageGimmick = {
+          kind: "tower_charge",
+          x: randX,
+          y: GROUND_Y,
+          radius: cfg.towerZoneRadius,
+          active: true,
+          timer: cfg.towerZoneDuration,
+        };
+        sfx.itemSpawn();
+        spawnCallout("⚡ 反應爐充能區啟動！(站入加速集氣)", randX, GROUND_Y - 120, "#38bdf8", 0.98);
+      } else if (activeStageId === "helicarrier") {
+        const dir = Math.random() < 0.5 ? -1 : 1;
+        gameState.stageGimmick = {
+          kind: "heli_wind",
+          dir,
+          warning: true,
+          active: false,
+          timer: cfg.heliWindWarn,
+        };
+        playTone({ freq: 420, endFreq: 680, duration: 0.25, type: "sine", gain: 0.12 });
+        spawnCallout(dir > 0 ? "💨 高空強風來襲（向右吹）!" : "💨 高空強風來襲（向左吹）!", W / 2, 145, "#7dd3fc", 1.05);
+      }
+    }
+    return;
+  }
+
+  // Update active gimmick
+  if (g.kind === "harbor_crate") {
+    if (!g.landed) {
+      g.y += 280 * dt;
+      if (g.y >= GROUND_Y) {
+        g.y = GROUND_Y;
+        g.landed = true;
+        spawnSparks(g.x, GROUND_Y - 8, "#d97706", 12, 200);
+      }
+      return;
+    }
+    g.hitCooldown = Math.max(0, (g.hitCooldown || 0) - dt);
+    g.timer -= dt;
+    // Check melee attacks or projectiles hitting the crate!
+    if (g.hitCooldown <= 0) {
+      for (const f of [gameState.p1, gameState.p2]) {
+        if (f.alive && f.state === "attack" && f.currentMove && !f.currentMove.projectile) {
+          const m = f.currentMove;
+          if (f.moveElapsed >= m.startup && f.moveElapsed <= m.startup + m.active) {
+            const reachX = f.x + f.facing * (m.range * 0.65);
+            if (Math.abs(g.x - reachX) < m.range * 0.65 + 26 && Math.abs(f.y - GROUND_Y) < 110) {
+              g.hitCooldown = 0.28;
+              if (hitHarborCrate(f, !!m.heavy || !!m.isSuper)) return;
+            }
+          }
+        }
+      }
+      for (let i = gameState.projectiles.length - 1; i >= 0; i--) {
+        const p = gameState.projectiles[i];
+        if (Math.abs(p.x - g.x) < 42 && Math.abs(p.y - (g.y - 28)) < 54) {
+          g.hitCooldown = 0.22;
+          const broken = hitHarborCrate(p.owner, p.type === "gamma");
+          if (p.type !== "shield") gameState.projectiles.splice(i, 1);
+          if (broken) return;
+        }
+      }
+    }
+    if (g.timer <= 0) {
+      gameState.stageGimmick = null;
+      gameState.nextStageGimmickTimer = cfg.harborCrateInterval;
+    }
+  } else if (g.kind === "tower_charge") {
+    g.timer -= dt;
+    for (const f of [gameState.p1, gameState.p2]) {
+      if (f.alive && f.y >= GROUND_Y - 40 && Math.abs(f.x - g.x) <= g.radius) {
+        f.meter = Math.min(f.maxMeter, f.meter + cfg.towerMeterPerSec * dt);
+        if (Math.random() < 0.25) {
+          gameState.particles.push({
+            x: f.x + (Math.random() - 0.5) * 40,
+            y: GROUND_Y - 6,
+            vx: 0,
+            vy: -130 - Math.random() * 60,
+            life: 0.35,
+            maxLife: 0.35,
+            size: 4,
+            color: "#38bdf8",
+          });
+        }
+      }
+    }
+    if (g.timer <= 0) {
+      gameState.stageGimmick = null;
+      gameState.nextStageGimmickTimer = cfg.towerZoneInterval;
+    }
+  } else if (g.kind === "heli_wind") {
+    g.timer -= dt;
+    if (g.warning) {
+      if (g.timer <= 0) {
+        g.warning = false;
+        g.active = true;
+        g.timer = cfg.heliWindDuration;
+      }
+    } else if (g.active) {
+      for (const f of [gameState.p1, gameState.p2]) {
+        if (!f.alive || f.state === "thrown" || f.state === "throw_hold") continue;
+        const airborne = f.y < GROUND_Y - 2;
+        const push = airborne ? cfg.heliWindAirPush : cfg.heliWindGroundPush;
+        f.x = Math.max(STAGE_LEFT, Math.min(STAGE_RIGHT, f.x + g.dir * push * dt));
+        if (airborne && f.vy > 0) {
+          f.vy -= GRAVITY * 0.16 * dt; // 強風托舉延長滯空！
+        }
+      }
+      if (g.timer <= 0) {
+        gameState.stageGimmick = null;
+        gameState.nextStageGimmickTimer = cfg.heliWindInterval;
+      }
+    }
+  }
+}
+
 function resolvePushbox() {
   const { p1, p2 } = gameState;
   if (!p1.alive || !p2.alive) return;
@@ -3871,6 +4282,12 @@ function update(dt) {
   if (gameState.shake > 0) {
     gameState.shake = Math.max(0, gameState.shake - COMBAT_CONFIG.shake.decayRate * dt);
   }
+  if (gameState.superCutin) {
+    gameState.superCutin.timer -= dt;
+    if (gameState.superCutin.timer <= 0) {
+      gameState.superCutin = null;
+    }
+  }
 
   for (let i = gameState.particles.length - 1; i >= 0; i--) {
     const pt = gameState.particles[i];
@@ -3897,6 +4314,7 @@ function update(dt) {
       if (inp.special) net.guestLatch.special = true;
       if (inp.superMove) net.guestLatch.superMove = true;
       if (inp.throwMove) net.guestLatch.throwMove = true;
+      if (inp.dashDir) net.guestLatch.dashDir = inp.dashDir;
 
       const heldChanged =
         inp.left !== net.lastSentHeld.left ||
@@ -3904,7 +4322,7 @@ function update(dt) {
         inp.jumpHeld !== net.lastSentHeld.jumpHeld ||
         inp.block !== net.lastSentHeld.block;
       const hasLatch =
-        net.guestLatch.jump || net.guestLatch.light || net.guestLatch.heavy || net.guestLatch.special || net.guestLatch.superMove || net.guestLatch.throwMove;
+        net.guestLatch.jump || net.guestLatch.light || net.guestLatch.heavy || net.guestLatch.special || net.guestLatch.superMove || net.guestLatch.throwMove || !!net.guestLatch.dashDir;
 
       net.snapTick++;
       if (heldChanged || hasLatch || net.snapTick % 3 === 0) {
@@ -3926,6 +4344,7 @@ function update(dt) {
               special: net.guestLatch.special,
               superMove: net.guestLatch.superMove,
               throwMove: net.guestLatch.throwMove,
+              dashDir: net.guestLatch.dashDir,
             },
           },
           !hasLatch
@@ -3936,6 +4355,7 @@ function update(dt) {
         net.guestLatch.special = false;
         net.guestLatch.superMove = false;
         net.guestLatch.throwMove = false;
+        net.guestLatch.dashDir = 0;
       }
 
       if (gameState.p1 && gameState.p1.comboPopTimer > 0) {
@@ -4030,6 +4450,7 @@ function update(dt) {
   resolvePushbox();
   updateProjectiles(dt);
   updateItems(dt);
+  updateStageGimmick(dt);
 
   if (net.active && net.role === "host" && net.conn && net.conn.open) {
     net.snapTick++;
@@ -4246,6 +4667,19 @@ function drawFighter(f, timeSec) {
     ctx.strokeRect(-15, tagY - 9, 30, 17);
     ctx.fillStyle = "#ffffff";
     ctx.fillText(tagTxt, 0, tagY);
+
+    // Mind Stone Confusion Swirling Halo above head
+    if (f.mindConfuseTimer > 0) {
+      const cy = tagY - 18;
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(0, cy, 24, 7, Math.sin(timeSec * 8) * 0.2, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.font = "900 11px 'Microsoft JhengHei', sans-serif";
+      ctx.fillStyle = "#fde047";
+      ctx.fillText("🌀 方向反轉", 0, cy - 12);
+    }
     ctx.restore();
   }
 
@@ -4355,6 +4789,102 @@ function drawProjectiles() {
     }
     ctx.restore();
   }
+}
+
+function drawStageGimmick(timeSec) {
+  const g = gameState.stageGimmick;
+  if (!g) return;
+  ctx.save();
+  if (g.kind === "harbor_crate") {
+    const cx = g.x;
+    const cy = g.y;
+    // Drop shadow
+    ctx.fillStyle = "rgba(0,0,0,0.42)";
+    ctx.beginPath();
+    ctx.ellipse(cx, GROUND_Y + 3, 28, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Wooden reinforced supply crate
+    const w = 52;
+    const h = 48;
+    const x0 = cx - w / 2;
+    const y0 = cy - h;
+    ctx.fillStyle = g.hp === 1 ? "#92400e" : "#b45309";
+    ctx.fillRect(x0, y0, w, h);
+    ctx.strokeStyle = "#fde047";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x0, y0, w, h);
+    // Cross planks
+    ctx.strokeStyle = "#78350f";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(x0 + 4, y0 + 4);
+    ctx.lineTo(x0 + w - 4, y0 + h - 4);
+    ctx.moveTo(x0 + w - 4, y0 + 4);
+    ctx.lineTo(x0 + 4, y0 + h - 4);
+    ctx.stroke();
+    // Label above crate
+    ctx.font = "900 11px 'Microsoft JhengHei', sans-serif";
+    ctx.textAlign = "center";
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#000";
+    const lbl = g.hp === 1 ? "📦 再打1下!" : "📦 打爆補給";
+    ctx.strokeText(lbl, cx, y0 - 8);
+    ctx.fillStyle = "#fde047";
+    ctx.fillText(lbl, cx, y0 - 8);
+  } else if (g.kind === "tower_charge") {
+    const pulse = 0.72 + Math.sin(timeSec * 8) * 0.25;
+    const r = g.radius || 88;
+    const grad = ctx.createLinearGradient(g.x, GROUND_Y - 120, g.x, GROUND_Y);
+    grad.addColorStop(0, "rgba(56, 189, 248, 0)");
+    grad.addColorStop(1, `rgba(56, 189, 248, ${0.32 * pulse})`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(g.x - r, GROUND_Y - 120, r * 2, 120);
+
+    ctx.strokeStyle = `rgba(125, 211, 252, ${0.9 * pulse})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(g.x, GROUND_Y - 2, r, 13, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = `rgba(56, 189, 248, ${0.24 * pulse})`;
+    ctx.fill();
+
+    ctx.font = "900 12px 'Microsoft JhengHei', sans-serif";
+    ctx.textAlign = "center";
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#000";
+    ctx.strokeText("⚡ 充能區 (+氣力)", g.x, GROUND_Y - 22);
+    ctx.fillStyle = "#7dd3fc";
+    ctx.fillText("⚡ 充能區 (+氣力)", g.x, GROUND_Y - 22);
+  } else if (g.kind === "heli_wind") {
+    if (g.warning) {
+      const blink = Math.floor(timeSec * 8) % 2 === 0;
+      if (blink) {
+        ctx.font = "900 16px 'Microsoft JhengHei', sans-serif";
+        ctx.textAlign = "center";
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = "#000";
+        const wTxt = g.dir > 0 ? "⚠️ 高空強風向右吹來 >>>" : "<<< ⚠️ 高空強風向左吹來";
+        ctx.strokeText(wTxt, W / 2, 112);
+        ctx.fillStyle = "#7dd3fc";
+        ctx.fillText(wTxt, W / 2, 112);
+      }
+    } else if (g.active) {
+      ctx.strokeStyle = "rgba(186, 230, 253, 0.45)";
+      ctx.lineWidth = 2.5;
+      for (let i = 0; i < 14; i++) {
+        const y = 115 + (i * 29) % 380;
+        const speed = 560 + (i % 4) * 140;
+        const xBase = ((timeSec * speed * g.dir) + i * 190) % (W + 220);
+        const x = xBase < -110 ? xBase + W + 220 : xBase;
+        const len = 75 + (i % 3) * 35;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + len * g.dir, y);
+        ctx.stroke();
+      }
+    }
+  }
+  ctx.restore();
 }
 
 function drawItems(timeSec) {
@@ -4573,6 +5103,15 @@ function drawArcadeHUD() {
     }
     if (fighter.spaceBuffTimer > 0) {
       return { text: `🔵空間寶石 +神速 (${fighter.spaceBuffTimer.toFixed(1)}s)`, color: "#7dd3fc" };
+    }
+    if (fighter.soulBuffTimer > 0) {
+      return { text: `🟠靈魂寶石 吸血 (${fighter.soulBuffTimer.toFixed(1)}s)`, color: "#fdba74" };
+    }
+    if (fighter.realityBuffTimer > 0) {
+      return { text: `🔴現實寶石 +20% (${fighter.realityBuffTimer.toFixed(1)}s)`, color: "#fda4af" };
+    }
+    if (fighter.mindConfuseTimer > 0) {
+      return { text: `🟡心靈反轉中! (${fighter.mindConfuseTimer.toFixed(1)}s)`, color: "#fde047" };
     }
     if (fighter.id === "spidey") {
       if (fighter.spiderSenseTimer > 0) {
@@ -4896,6 +5435,97 @@ function drawBanners() {
   ctx.restore();
 }
 
+function drawSuperCutin() {
+  const ci = gameState.superCutin;
+  if (!ci || ci.timer <= 0) return;
+  const meta = HERO_META[ci.heroId] || HERO_META.spidey;
+  const pImg = assets[meta.portraitKey];
+  const progress = 1 - ci.timer / ci.duration; // 0 -> 1
+  const slideIn = Math.min(1, progress / 0.12);
+  const fadeOut = ci.timer < 0.22 ? Math.max(0, ci.timer / 0.22) : 1;
+  const fromLeft = ci.side === "p1";
+
+  ctx.save();
+  // Dark dramatic spotlight backdrop
+  ctx.fillStyle = `rgba(4, 8, 22, ${0.58 * fadeOut})`;
+  ctx.fillRect(0, 0, W, H);
+
+  // Diagonal glowing arcade speed band
+  const bandH = 128;
+  const bandY = H / 2 - bandH / 2 - 14;
+  const offsetX = (1 - slideIn) * (fromLeft ? -360 : 360);
+  ctx.globalAlpha = fadeOut;
+  ctx.translate(offsetX, 0);
+
+  const grad = ctx.createLinearGradient(0, bandY, W, bandY + bandH);
+  if (fromLeft) {
+    grad.addColorStop(0, "rgba(185, 28, 28, 0.94)");
+    grad.addColorStop(0.55, "rgba(15, 23, 52, 0.94)");
+    grad.addColorStop(1, "rgba(15, 23, 52, 0.15)");
+  } else {
+    grad.addColorStop(0, "rgba(15, 23, 52, 0.15)");
+    grad.addColorStop(0.45, "rgba(15, 23, 52, 0.94)");
+    grad.addColorStop(1, "rgba(29, 78, 216, 0.94)");
+  }
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, bandY, W, bandH);
+
+  // Gold top & bottom energy borders
+  ctx.fillStyle = "#fde047";
+  ctx.fillRect(0, bandY, W, 4);
+  ctx.fillRect(0, bandY + bandH - 4, W, 4);
+
+  // Diagonal comic speedlines inside band
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.18)";
+  ctx.lineWidth = 3;
+  for (let i = -2; i < 16; i++) {
+    const sx = i * 95 + (progress * 260) % 95;
+    ctx.beginPath();
+    ctx.moveTo(sx, bandY + 4);
+    ctx.lineTo(sx - 44, bandY + bandH - 4);
+    ctx.stroke();
+  }
+
+  // Hero Portrait Box (large crisp pixel portrait)
+  const portSize = 112;
+  const portX = fromLeft ? 120 : W - 120 - portSize;
+  const portY = bandY + (bandH - portSize) / 2;
+  ctx.fillStyle = "#090e1c";
+  ctx.fillRect(portX - 4, portY - 4, portSize + 8, portSize + 8);
+  if (pImg && pImg.complete) {
+    ctx.save();
+    if (!fromLeft) {
+      ctx.translate(portX + portSize, portY);
+      ctx.scale(-1, 1);
+      ctx.drawImage(pImg, 0, 0, portSize, portSize);
+    } else {
+      ctx.drawImage(pImg, portX, portY, portSize, portSize);
+    }
+    ctx.restore();
+  }
+  ctx.strokeStyle = "#fde047";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(portX, portY, portSize, portSize);
+
+  // Hero Tag + Super Move Title
+  const textX = fromLeft ? portX + portSize + 28 : portX - 28;
+  ctx.textAlign = fromLeft ? "left" : "right";
+  ctx.textBaseline = "top";
+  ctx.font = "italic 900 18px Impact, 'Microsoft JhengHei', sans-serif";
+  ctx.fillStyle = meta.softAccent || "#7dd3fc";
+  ctx.fillText(`${fromLeft ? "1P" : "2P"} SUPER COMBO · ${meta.name}`, textX, bandY + 20);
+
+  ctx.font = "italic 900 44px 'Microsoft JhengHei', Impact, sans-serif";
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = "#090e1c";
+  const superTitle = `${ci.moveName}!!`;
+  ctx.strokeText(superTitle, textX, bandY + 50);
+  ctx.fillStyle = "#fef08a";
+  ctx.fillText(superTitle, textX, bandY + 50);
+
+  ctx.restore();
+}
+
 function render(nowMs) {
   const timeSec = nowMs / 1000;
   ctx.save();
@@ -4922,7 +5552,8 @@ function render(nowMs) {
     ctx.fillRect(0, 0, W, H);
   }
 
-  // Battlefield Infinity Stone & Supply Drops
+  // Stage-Specific Gimmicks & Infinity Stone Drops
+  drawStageGimmick(timeSec);
   drawItems(timeSec);
 
   // Draw fighters (draw KO'd fighter behind active winner)
@@ -4972,6 +5603,7 @@ function render(nowMs) {
   if (gameState.phase === "title") {
     drawTitleOverlay(timeSec);
   } else {
+    drawSuperCutin();
     drawBanners();
   }
 
