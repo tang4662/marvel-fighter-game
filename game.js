@@ -86,7 +86,7 @@ const COMBAT_CONFIG = {
     mindDuration: 3.5,     // 心靈寶石：對手方向反轉秒數
     mindMeterGain: 15,     // 心靈寶石：拾取者額外獲得氣力
   },
-  // 三張地圖專屬機關參數
+  // 六張地圖專屬機關參數
   stageGimmicks: {
     harborCrateInterval: 11.0, // 港口碼頭：補強木箱空投間隔（秒）
     harborCrateHeal: 22,       // 打爆木箱回血
@@ -100,6 +100,19 @@ const COMBAT_CONFIG = {
     heliWindDuration: 4.5,     // 強風持續時間（秒）
     heliWindGroundPush: 72,    // 地面推力（px/s）
     heliWindAirPush: 155,      // 空中推力（px/s）
+    wakandaPulseInterval: 12.5,// 瓦干達廣場：汎合金脈衝間隔（秒）
+    wakandaPulseDuration: 6.0, // 脈衝區持續時間（秒）
+    wakandaPulseRadius: 96,    // 脈衝區半徑（px）
+    wakandaMeterPerSec: 16,    // 站入每秒回氣力
+    asgardSurgeInterval: 13.0, // 阿斯嘉彩虹橋：虹橋加速間隔（秒）
+    asgardSurgeWarn: 1.4,      // 預警時間（秒）
+    asgardSurgeDuration: 4.5,  // 加速持續時間（秒）
+    asgardSpeedBonus: 72,      // 移動加速加成（px/s）
+    sanctumRuneInterval: 13.5, // 至聖所大廳：秘法法陣間隔（秒）
+    sanctumRuneDuration: 6.0,  // 法陣持續時間（秒）
+    sanctumRuneRadius: 92,     // 法陣半徑（px）
+    sanctumHealPerSec: 4.5,    // 站入每秒微幅回血
+    sanctumMeterPerSec: 12,    // 站入每秒回氣力
   },
 };
 
@@ -340,7 +353,7 @@ function sanitizeAiDiff(d) {
 let p1Hero = "spidey";
 let p2HeroOverride = "cap";
 
-const STAGE_ORDER = ["harbor", "tower", "helicarrier"];
+const STAGE_ORDER = ["harbor", "tower", "helicarrier", "wakanda", "asgard", "sanctum"];
 const STAGE_META = {
   harbor: {
     id: "harbor",
@@ -359,6 +372,24 @@ const STAGE_META = {
     zhName: "空天母艦",
     headerTitle: "漫威超級英雄：空天母艦決戰",
     assetKey: "stageHelicarrier",
+  },
+  wakanda: {
+    id: "wakanda",
+    zhName: "瓦干達廣場",
+    headerTitle: "漫威超級英雄：瓦干達決戰",
+    assetKey: "stageWakanda",
+  },
+  asgard: {
+    id: "asgard",
+    zhName: "阿斯嘉彩虹橋",
+    headerTitle: "漫威超級英雄：阿斯嘉決戰",
+    assetKey: "stageAsgard",
+  },
+  sanctum: {
+    id: "sanctum",
+    zhName: "至聖所大廳",
+    headerTitle: "漫威超級英雄：至聖所決戰",
+    assetKey: "stageSanctum",
   },
 };
 
@@ -417,6 +448,9 @@ const ASSET_PATHS = {
   stageBg: "assets/stage_bg.png",
   stageTower: "assets/stage_tower.png",
   stageHelicarrier: "assets/stage_helicarrier.png",
+  stageWakanda: "assets/stage_wakanda.png",
+  stageAsgard: "assets/stage_asgard.png",
+  stageSanctum: "assets/stage_sanctum.png",
   keyVisual: "assets/battle_key_visual.png?v=20261224_2",
   portrait_spidey: "assets/portrait_spidey.png",
   portrait_cap: "assets/portrait_cap.png",
@@ -4136,6 +4170,37 @@ function updateStageGimmick(dt) {
         };
         playTone({ freq: 420, endFreq: 680, duration: 0.25, type: "sine", gain: 0.12 });
         spawnCallout(dir > 0 ? "💨 高空強風來襲（向右吹）!" : "💨 高空強風來襲（向左吹）!", W / 2, 145, "#7dd3fc", 1.05);
+      } else if (activeStageId === "wakanda") {
+        gameState.stageGimmick = {
+          kind: "wakanda_pulse",
+          x: randX,
+          y: GROUND_Y,
+          radius: cfg.wakandaPulseRadius,
+          active: true,
+          timer: cfg.wakandaPulseDuration,
+        };
+        sfx.itemSpawn();
+        spawnCallout("汎合金脈衝啟動！(站入加速集氣與護盾)", randX, GROUND_Y - 120, "#2dd4bf", 0.98);
+      } else if (activeStageId === "asgard") {
+        gameState.stageGimmick = {
+          kind: "asgard_surge",
+          warning: true,
+          active: false,
+          timer: cfg.asgardSurgeWarn,
+        };
+        playTone({ freq: 520, endFreq: 860, duration: 0.28, type: "triangle", gain: 0.11 });
+        spawnCallout("虹橋疾風即將開啟！（雙方移速提升）", W / 2, 145, "#fde047", 1.0);
+      } else if (activeStageId === "sanctum") {
+        gameState.stageGimmick = {
+          kind: "sanctum_rune",
+          x: randX,
+          y: GROUND_Y,
+          radius: cfg.sanctumRuneRadius,
+          active: true,
+          timer: cfg.sanctumRuneDuration,
+        };
+        sfx.itemSpawn();
+        spawnCallout("秘法法陣浮現！(站入微幅回血＋集氣)", randX, GROUND_Y - 120, "#fbbf24", 0.98);
       }
     }
     return;
@@ -4227,6 +4292,74 @@ function updateStageGimmick(dt) {
         gameState.stageGimmick = null;
         gameState.nextStageGimmickTimer = cfg.heliWindInterval;
       }
+    }
+  } else if (g.kind === "wakanda_pulse") {
+    g.timer -= dt;
+    for (const f of [gameState.p1, gameState.p2]) {
+      if (f.alive && f.y >= GROUND_Y - 40 && Math.abs(f.x - g.x) <= g.radius) {
+        f.meter = Math.min(f.maxMeter, f.meter + cfg.wakandaMeterPerSec * dt);
+        if (Math.random() < 0.26) {
+          gameState.particles.push({
+            x: f.x + (Math.random() - 0.5) * 44,
+            y: GROUND_Y - 6,
+            vx: 0,
+            vy: -120 - Math.random() * 65,
+            life: 0.36,
+            maxLife: 0.36,
+            size: 4,
+            color: Math.random() < 0.5 ? "#2dd4bf" : "#fbbf24",
+          });
+        }
+      }
+    }
+    if (g.timer <= 0) {
+      gameState.stageGimmick = null;
+      gameState.nextStageGimmickTimer = cfg.wakandaPulseInterval;
+    }
+  } else if (g.kind === "asgard_surge") {
+    g.timer -= dt;
+    if (g.warning) {
+      if (g.timer <= 0) {
+        g.warning = false;
+        g.active = true;
+        g.timer = cfg.asgardSurgeDuration;
+      }
+    } else if (g.active) {
+      for (const f of [gameState.p1, gameState.p2]) {
+        if (!f.alive || f.state !== "move") continue;
+        const dir = f.vx >= 0 ? 1 : -1;
+        if (Math.abs(f.vx) > 20) {
+          f.x = Math.max(STAGE_LEFT, Math.min(STAGE_RIGHT, f.x + dir * cfg.asgardSpeedBonus * dt));
+        }
+      }
+      if (g.timer <= 0) {
+        gameState.stageGimmick = null;
+        gameState.nextStageGimmickTimer = cfg.asgardSurgeInterval;
+      }
+    }
+  } else if (g.kind === "sanctum_rune") {
+    g.timer -= dt;
+    for (const f of [gameState.p1, gameState.p2]) {
+      if (f.alive && f.y >= GROUND_Y - 40 && Math.abs(f.x - g.x) <= g.radius) {
+        f.hp = Math.min(f.maxHp, f.hp + cfg.sanctumHealPerSec * dt);
+        f.meter = Math.min(f.maxMeter, f.meter + cfg.sanctumMeterPerSec * dt);
+        if (Math.random() < 0.25) {
+          gameState.particles.push({
+            x: f.x + (Math.random() - 0.5) * 42,
+            y: GROUND_Y - 8,
+            vx: (Math.random() - 0.5) * 26,
+            vy: -95 - Math.random() * 55,
+            life: 0.42,
+            maxLife: 0.42,
+            size: 4,
+            color: "#fbbf24",
+          });
+        }
+      }
+    }
+    if (g.timer <= 0) {
+      gameState.stageGimmick = null;
+      gameState.nextStageGimmickTimer = cfg.sanctumRuneInterval;
     }
   }
 }
@@ -4883,6 +5016,86 @@ function drawStageGimmick(timeSec) {
         ctx.stroke();
       }
     }
+  } else if (g.kind === "wakanda_pulse") {
+    const pulse = 0.72 + Math.sin(timeSec * 8) * 0.25;
+    const r = g.radius || 96;
+    const grad = ctx.createLinearGradient(g.x, GROUND_Y - 125, g.x, GROUND_Y);
+    grad.addColorStop(0, "rgba(45, 212, 191, 0)");
+    grad.addColorStop(1, `rgba(45, 212, 191, ${0.32 * pulse})`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(g.x - r, GROUND_Y - 125, r * 2, 125);
+
+    ctx.strokeStyle = `rgba(251, 191, 36, ${0.9 * pulse})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(g.x, GROUND_Y - 2, r, 14, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(45, 212, 191, ${0.85 * pulse})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(g.x, GROUND_Y - 2, r * 0.68, 9, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.font = "900 12px 'Microsoft JhengHei', sans-serif";
+    ctx.textAlign = "center";
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#000";
+    ctx.strokeText("汎合金脈衝 (+氣力)", g.x, GROUND_Y - 24);
+    ctx.fillStyle = "#5eead4";
+    ctx.fillText("汎合金脈衝 (+氣力)", g.x, GROUND_Y - 24);
+  } else if (g.kind === "asgard_surge") {
+    if (g.warning) {
+      const blink = Math.floor(timeSec * 8) % 2 === 0;
+      if (blink) {
+        ctx.font = "900 16px 'Microsoft JhengHei', sans-serif";
+        ctx.textAlign = "center";
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = "#000";
+        ctx.strokeText("虹橋疾風即將啟動 — 雙方移速提升", W / 2, 112);
+        ctx.fillStyle = "#fde047";
+        ctx.fillText("虹橋疾風即將啟動 — 雙方移速提升", W / 2, 112);
+      }
+    } else if (g.active) {
+      const colors = ["rgba(45,212,191,0.34)", "rgba(253,224,71,0.34)", "rgba(167,139,250,0.30)"];
+      for (let i = 0; i < 12; i++) {
+        const y = 140 + (i * 34) % 360;
+        const speed = 420 + (i % 3) * 110;
+        const x = ((timeSec * speed) + i * 210) % (W + 240) - 120;
+        ctx.strokeStyle = colors[i % colors.length];
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + 95, y);
+        ctx.stroke();
+      }
+    }
+  } else if (g.kind === "sanctum_rune") {
+    const pulse = 0.72 + Math.sin(timeSec * 6) * 0.24;
+    const r = g.radius || 92;
+    const grad = ctx.createLinearGradient(g.x, GROUND_Y - 120, g.x, GROUND_Y);
+    grad.addColorStop(0, "rgba(251, 191, 36, 0)");
+    grad.addColorStop(1, `rgba(251, 191, 36, ${0.28 * pulse})`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(g.x - r, GROUND_Y - 120, r * 2, 120);
+
+    ctx.strokeStyle = `rgba(251, 191, 36, ${0.92 * pulse})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(g.x, GROUND_Y - 2, r, 14, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(249, 115, 22, ${0.8 * pulse})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(g.x, GROUND_Y - 2, r * 0.56, 8, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.font = "900 12px 'Microsoft JhengHei', sans-serif";
+    ctx.textAlign = "center";
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#000";
+    ctx.strokeText("秘法法陣 (+生命 / 氣力)", g.x, GROUND_Y - 24);
+    ctx.fillStyle = "#fde68a";
+    ctx.fillText("秘法法陣 (+生命 / 氣力)", g.x, GROUND_Y - 24);
   }
   ctx.restore();
 }
