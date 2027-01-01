@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20270101_7" />
+  <link rel="stylesheet" href="style.css?v=20270101_8" />
 </head>
 <body>
   <div class="arcade-shell">
@@ -223,7 +223,10 @@
           </div>
           <div class="loading-meter-foot">
             <p id="loading-status-text" class="status-pill loading-status-pill">正在載入角色圖集、音效與語音 (0%)</p>
-            <span class="loading-support">支援：電腦鍵盤 / 平板 / 手機觸控</span>
+            <div class="loading-action-row">
+              <button id="btn-watch-promo" class="btn-arcade btn-promo" type="button" data-open-promo="true">▶ 觀看宣傳片 · 00:30</button>
+              <button id="btn-enter-game" class="btn-arcade btn-primary" type="button" disabled>進入遊戲 →</button>
+            </div>
           </div>
         </div>
       </div>
@@ -235,7 +238,10 @@
             <span class="arcade-step-tag">步驟 1 / 選擇模式</span>
             <h2>選擇遊戲模式</h2>
           </div>
-          <span class="mini-badge">可重複選角・跨裝置連線</span>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <button class="btn-arcade btn-promo" type="button" data-open-promo="true">▶ 宣傳片 00:30</button>
+            <span class="mini-badge">可重複選角・跨裝置連線</span>
+          </div>
         </div>
 
         <div class="mode-grid">
@@ -596,7 +602,23 @@
     </div>
   </div>
 
+  <!-- 30 秒互動式宣傳片播放層 -->
+  <div id="promo-overlay" class="promo-overlay hidden" role="dialog" aria-label="30秒遊戲宣傳片">
+    <div class="promo-stage">
+      <canvas id="promo-canvas" width="1280" height="720"></canvas>
+      <div class="promo-controls">
+        <button id="btn-promo-toggle" class="btn-arcade" type="button">暫停</button>
+        <button id="btn-promo-replay" class="btn-arcade" type="button">重播</button>
+        <div class="promo-track"><div id="promo-bar-fill" class="promo-bar-fill"></div></div>
+        <span id="promo-time-label" class="promo-time">00:00 / 00:30</span>
+        <button id="btn-promo-mute" class="btn-arcade" type="button">音效：開</button>
+        <button id="btn-promo-close" class="btn-arcade btn-primary" type="button">跳過進入遊戲 →</button>
+      </div>
+    </div>
+  </div>
+
   <script src="libs/peerjs.min.js"></script>
-  <script src="game.js?v=20270101_7"></script>
+  <script src="game.js?v=20270101_8"></script>
+  <script src="promo.js?v=20270101_8"></script>
 </body>
 </html>

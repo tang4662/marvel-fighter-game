@@ -6053,7 +6053,9 @@ loadAssets(() => {
     gameState.bannerText = "";
     syncPauseUI();
   } else {
-    showPregameScreen("mode");
+    const enterBtn = document.getElementById("btn-enter-game");
+    if (enterBtn) enterBtn.disabled = false;
+    if (loadingStatusText) loadingStatusText.textContent = "載入完成！可先觀看 30 秒宣傳片或直接進入遊戲";
     syncPauseUI();
   }
   requestAnimationFrame(loop);

@@ -3452,3 +3452,89 @@ kbd {
     grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
   }
 }
+
+
+/* ============================================================================
+   v1.7 — 30s Interactive Promo Trailer Overlay & Loading Action Buttons
+   ============================================================================ */
+.loading-action-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.btn-promo {
+  background: #221d12;
+  border-color: rgba(226, 162, 56, 0.65);
+  color: #f6cf7f;
+}
+
+.btn-promo:hover:not(:disabled) {
+  background: #302716;
+  border-color: #fde047;
+  color: #fff6cf;
+}
+
+.promo-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: #060709;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(8px, 1.8vw, 24px);
+}
+
+.promo-stage {
+  width: min(100%, 1280px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#promo-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: calc(100dvh - 88px);
+  aspect-ratio: 16 / 9;
+  background: #000;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 3px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85);
+}
+
+.promo-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: #111318;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 3px;
+  padding: 8px 12px;
+}
+
+.promo-track {
+  flex: 1 1 180px;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.promo-bar-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #d63638, #e2a238);
+}
+
+.promo-time {
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
+  white-space: nowrap;
+}
