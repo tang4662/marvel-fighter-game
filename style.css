@@ -3081,3 +3081,272 @@ kbd {
     max-height: calc(100dvh - 122px);
   }
 }
+
+
+/* ============================================================================
+   v1.3.1 — Fullscreen Cinematic Loading Screen + 4-Hero Rooftop Showcase
+   ============================================================================ */
+.modal-backdrop:has(#screen-loading:not(.hidden)) {
+  padding: 0;
+  background: #0b0c0f;
+}
+
+.modal-backdrop:has(#screen-loading:not(.hidden)) .modal-card {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: hidden;
+}
+
+.loading-screen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  text-align: left;
+  padding: clamp(22px, 3.8vh, 44px) clamp(20px, 4vw, 64px) clamp(24px, 4vh, 44px);
+  gap: clamp(16px, 2.5vh, 28px);
+  overflow: hidden;
+}
+
+.loading-hero-bg {
+  position: absolute;
+  inset: 0;
+  background: url("assets/stage_tower.png") center/cover no-repeat;
+  filter: brightness(0.42) saturate(0.86) contrast(1.06);
+  transform: scale(1.02);
+  z-index: 0;
+}
+
+.loading-hero-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(9, 10, 13, 0.92) 0%, rgba(9, 10, 13, 0.54) 50%, rgba(9, 10, 13, 0.86) 100%),
+    linear-gradient(180deg, rgba(9, 10, 13, 0.72) 0%, rgba(9, 10, 13, 0.16) 44%, rgba(9, 10, 13, 0.94) 100%);
+  z-index: 1;
+}
+
+.loading-tick {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border-color: rgba(255, 255, 255, 0.28);
+  border-style: solid;
+  border-width: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.loading-tick.tl { top: 18px; left: 18px; border-top-width: 2px; border-left-width: 2px; }
+.loading-tick.tr { top: 18px; right: 18px; border-top-width: 2px; border-right-width: 2px; }
+.loading-tick.bl { bottom: 18px; left: 18px; border-bottom-width: 2px; border-left-width: 2px; }
+.loading-tick.br { bottom: 18px; right: 18px; border-bottom-width: 2px; border-right-width: 2px; }
+
+.loading-top-row,
+.loading-main-grid,
+.loading-meter-wrap {
+  position: relative;
+  z-index: 2;
+}
+
+.loading-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.11);
+  padding-bottom: 12px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #a8b0be;
+}
+
+.loading-top-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.loading-top-dot {
+  width: 7px;
+  height: 7px;
+  background: var(--mf-amber);
+  display: inline-block;
+}
+
+.loading-main-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: clamp(24px, 4vw, 56px);
+  padding: 8px 0;
+}
+
+.loading-marquee {
+  align-items: flex-start;
+  text-align: left;
+  gap: 12px;
+  max-width: 760px;
+}
+
+.loading-brand-title {
+  font-size: clamp(38px, 5.4vw, 76px);
+  line-height: 1.04;
+  letter-spacing: 0.06em;
+  text-shadow: 0 6px 28px rgba(0, 0, 0, 0.65);
+}
+
+.loading-sub {
+  font-size: clamp(14px, 1.35vw, 17px);
+  color: #cbd1dc;
+}
+
+.loading-meta-row {
+  justify-content: flex-start;
+  margin-top: 6px;
+}
+
+/* Right-side 4-Hero Lineup Card */
+.loading-roster-card {
+  width: min(560px, 44vw);
+  flex-shrink: 0;
+  background: #0a0b0e;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 3px;
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+}
+
+.loading-roster-stage {
+  position: relative;
+  height: clamp(210px, 29vh, 300px);
+  background:
+    linear-gradient(180deg, rgba(10, 12, 16, 0.08) 0%, rgba(10, 12, 16, 0.42) 78%, rgba(8, 9, 12, 0.92) 100%),
+    url("assets/stage_tower.png") center 84%/cover no-repeat;
+  overflow: hidden;
+}
+
+.roster-hero {
+  position: absolute;
+  bottom: 10px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.72));
+  user-select: none;
+  pointer-events: none;
+}
+
+.roster-hero.hero-hulk {
+  height: 86%;
+  left: 3%;
+  z-index: 2;
+}
+
+.roster-hero.hero-spidey {
+  height: 76%;
+  left: 25%;
+  z-index: 3;
+}
+
+.roster-hero.hero-cap {
+  height: 74%;
+  right: 24%;
+  z-index: 3;
+  transform: scaleX(-1);
+}
+
+.roster-hero.hero-ironman {
+  height: 78%;
+  right: 2%;
+  z-index: 2;
+  transform: scaleX(-1);
+}
+
+.loading-roster-cap {
+  padding: 9px 14px;
+  background: #101217;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+}
+
+.roster-cap-label {
+  color: var(--mf-amber);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+.roster-cap-names {
+  color: #edeff3;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+/* Bottom Full-Width Loader */
+.loading-meter-wrap {
+  width: 100%;
+  max-width: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.11);
+  padding-top: 18px;
+  gap: 10px;
+}
+
+.loading-meter-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.loading-support {
+  font-size: 11.5px;
+  color: #8f96a4;
+  letter-spacing: 0.06em;
+}
+
+@media (max-width: 960px) {
+  .loading-main-grid {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+  }
+
+  .loading-roster-card {
+    width: 100%;
+    max-width: 560px;
+  }
+
+  .loading-roster-stage {
+    height: clamp(170px, 28dvh, 230px);
+  }
+}
+
+@media (max-width: 560px) {
+  .loading-roster-cap {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+
+  .roster-cap-names {
+    font-size: 11px;
+    white-space: normal;
+  }
+}
