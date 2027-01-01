@@ -100,16 +100,18 @@ const COMBAT_CONFIG = {
     heliWindDuration: 4.5,     // 強風持續時間（秒）
     heliWindGroundPush: 72,    // 地面推力（px/s）
     heliWindAirPush: 155,      // 空中推力（px/s）
-    wakandaPulseInterval: 11.5,// 瓦干達廣場：汎合金動能震波間隔（秒）
-    wakandaPulseWarn: 1.3,     // 震波蓄能預警時間（秒）
-    wakandaPulseRadius: 125,   // 震波彈飛半徑（px）
-    wakandaLaunchVy: -690,     // 動能彈飛初速（px/s）
-    asgardSurgeInterval: 13.0, // 阿斯嘉彩虹橋：虹橋疾風間隔（秒）
-    asgardSurgeWarn: 1.4,      // 預警時間（秒）
-    asgardSurgeDuration: 5.0,  // 加速持續時間（秒）
-    asgardSpeedBonus: 92,      // 移動加速加成（px/s）
-    sanctumPortalInterval: 12.5,// 至聖所大廳：秘法傳送門間隔（秒）
-    sanctumPortalDuration: 8.5,// 傳送門開啟時間（秒）
+    wakandaPulseInterval: 10.5,// 瓦干達廣場：汎合金動能震波間隔（秒）
+    wakandaPulseWarn: 1.35,    // 震波蓄能預警時間（秒）
+    wakandaPulseRadius: 185,   // 震波彈飛半徑（px）
+    wakandaLaunchVy: -860,     // 動能彈飛初速（px/s）
+    wakandaPushVx: 390,        // 向外震開擊退力道（px/s）
+    wakandaChipDmg: 8,         // 未防禦時微幅震波傷害
+    asgardBoltInterval: 11.0,  // 阿斯嘉彩虹橋：虹橋落雷間隔（秒）
+    asgardBoltWarn: 1.55,      // 落雷預警時間（秒）
+    asgardBoltRadius: 82,      // 單道落雷判定半徑（px）
+    asgardBoltDmg: 12,         // 落雷傷害（可舉防減傷 80%）
+    sanctumPortalInterval: 12.0,// 至聖所大廳：秘法傳送門間隔（秒）
+    sanctumPortalDuration: 9.0,// 傳送門開啟時間（秒）
     sanctumPortalCooldown: 1.3,// 傳送冷卻時間（秒，避免無限循環）
   },
 };
@@ -4183,14 +4185,21 @@ function updateStageGimmick(dt) {
         playTone({ freq: 240, endFreq: 520, duration: 0.3, type: "sawtooth", gain: 0.08 });
         spawnCallout("汎合金動能蓄能！即將彈飛震波", gameState.stageGimmick.x, GROUND_Y - 118, "#a78bfa", 1.0);
       } else if (activeStageId === "asgard") {
+        // Two symmetric/random lightning strike zones across the Bifrost deck
+        const x1 = Math.round(230 + Math.random() * 290);
+        const x2 = Math.round(W - 230 - Math.random() * 290);
         gameState.stageGimmick = {
-          kind: "asgard_surge",
+          kind: "asgard_lightning",
+          x1,
+          x2,
+          y: GROUND_Y,
+          radius: cfg.asgardBoltRadius,
           warning: true,
           active: false,
-          timer: cfg.asgardSurgeWarn,
+          timer: cfg.asgardBoltWarn,
         };
-        playTone({ freq: 520, endFreq: 860, duration: 0.28, type: "triangle", gain: 0.11 });
-        spawnCallout("虹橋疾風即將開啟！（雙方加速＋輕盈跳躍）", W / 2, 145, "#fde047", 1.0);
+        playTone({ freq: 520, endFreq: 280, duration: 0.3, type: "triangle", gain: 0.1 });
+        spawnCallout("虹橋雷霆鎖定！閃避符文落雷", W / 2, 138, "#7dd3fc", 1.0);
       } else if (activeStageId === "sanctum") {
         gameState.stageGimmick = {
           kind: "sanctum_portals",
@@ -4301,19 +4310,35 @@ function updateStageGimmick(dt) {
     g.timer -= dt;
     if (g.warning) {
       if (g.timer <= 0) {
-        // Trigger Vibranium kinetic launch eruption!
+        // Massive Vibranium kinetic shockwave eruption!
         g.warning = false;
         g.active = true;
-        g.timer = 0.55;
-        gameState.shake = Math.max(gameState.shake || 0, 10);
-        playTone({ freq: 160, endFreq: 55, duration: 0.34, type: "sawtooth", gain: 0.14 });
-        spawnSparks(g.x, GROUND_Y - 10, "#a78bfa", 22, 340);
-        spawnSparks(g.x, GROUND_Y - 10, "#2dd4bf", 14, 280);
+        g.timer = 0.72;
+        gameState.shake = Math.max(gameState.shake || 0, 16);
+        gameState.hitstop = Math.max(gameState.hitstop || 0, 0.065);
+        playTone({ freq: 140, endFreq: 38, duration: 0.44, type: "sawtooth", gain: 0.16 });
+        playTone({ freq: 520, endFreq: 180, duration: 0.26, type: "triangle", gain: 0.1 });
+        spawnSparks(g.x, GROUND_Y - 12, "#c084fc", 34, 460);
+        spawnSparks(g.x, GROUND_Y - 12, "#2dd4bf", 26, 380);
+        spawnSparks(g.x, GROUND_Y - 12, "#ffffff", 14, 300);
         for (const f of [gameState.p1, gameState.p2]) {
-          if (f.alive && f.y >= GROUND_Y - 38 && Math.abs(f.x - g.x) <= g.radius) {
-            f.vy = cfg.wakandaLaunchVy;
-            f.y = GROUND_Y - 4;
-            spawnCallout("動能彈飛！", f.x, f.y - 120, "#c4b5fd", 0.85);
+          if (!f.alive) continue;
+          const dx = f.x - g.x;
+          if (f.y >= GROUND_Y - 70 && Math.abs(dx) <= g.radius) {
+            const pushDir = dx >= 0 ? 1 : -1;
+            const blocking = f.state === "block";
+            if (blocking) {
+              f.meter = Math.min(f.maxMeter, f.meter + 15);
+              f.x = Math.max(STAGE_LEFT, Math.min(STAGE_RIGHT, f.x + pushDir * 44));
+              spawnCallout("汎合金擋震 +15氣", f.x, f.y - 120, "#5eead4", 0.9);
+            } else {
+              f.hp = Math.max(1, f.hp - cfg.wakandaChipDmg);
+              f.vy = cfg.wakandaLaunchVy;
+              f.vx = pushDir * cfg.wakandaPushVx;
+              f.y = GROUND_Y - 6;
+              f.hitFlash = 0.22;
+              spawnCallout("動能轟飛！", f.x, f.y - 125, "#e879f9", 0.95);
+            }
           }
         }
       }
@@ -4321,30 +4346,36 @@ function updateStageGimmick(dt) {
       gameState.stageGimmick = null;
       gameState.nextStageGimmickTimer = cfg.wakandaPulseInterval;
     }
-  } else if (g.kind === "asgard_surge") {
+  } else if (g.kind === "asgard_lightning") {
     g.timer -= dt;
     if (g.warning) {
       if (g.timer <= 0) {
         g.warning = false;
         g.active = true;
-        g.timer = cfg.asgardSurgeDuration;
-      }
-    } else if (g.active) {
-      for (const f of [gameState.p1, gameState.p2]) {
-        if (!f.alive) continue;
-        if (f.state === "move" && Math.abs(f.vx) > 20) {
-          const dir = f.vx >= 0 ? 1 : -1;
-          f.x = Math.max(STAGE_LEFT, Math.min(STAGE_RIGHT, f.x + dir * cfg.asgardSpeedBonus * dt));
+        g.timer = 0.48;
+        gameState.shake = Math.max(gameState.shake || 0, 15);
+        playTone({ freq: 880, endFreq: 75, duration: 0.36, type: "sawtooth", gain: 0.14 });
+        for (const bx of [g.x1, g.x2]) {
+          spawnSparks(bx, GROUND_Y - 10, "#e0f2fe", 26, 420);
+          spawnSparks(bx, GROUND_Y - 10, "#fde047", 18, 340);
+          for (const f of [gameState.p1, gameState.p2]) {
+            if (!f.alive || Math.abs(f.x - bx) > g.radius) continue;
+            if (f.state === "block") {
+              f.hp = Math.max(1, f.hp - Math.round(cfg.asgardBoltDmg * 0.2));
+              f.meter = Math.min(f.maxMeter, f.meter + 10);
+              spawnCallout("擋下雷霆!", f.x, f.y - 120, "#7dd3fc", 0.85);
+            } else {
+              f.hp = Math.max(1, f.hp - cfg.asgardBoltDmg);
+              f.vy = -520;
+              f.hitFlash = 0.24;
+              spawnCallout(`雷霆命中 -${cfg.asgardBoltDmg}`, f.x, f.y - 128, "#fde047", 0.92);
+            }
+          }
         }
-        // Subtle Bifrost low-gravity float for exciting aerial play
-        if (f.y < GROUND_Y - 2 && f.vy > 0) {
-          f.vy -= GRAVITY * 0.22 * dt;
-        }
       }
-      if (g.timer <= 0) {
-        gameState.stageGimmick = null;
-        gameState.nextStageGimmickTimer = cfg.asgardSurgeInterval;
-      }
+    } else if (g.timer <= 0) {
+      gameState.stageGimmick = null;
+      gameState.nextStageGimmickTimer = cfg.asgardBoltInterval;
     }
   } else if (g.kind === "sanctum_portals") {
     g.timer -= dt;
@@ -5032,101 +5063,246 @@ function drawStageGimmick(timeSec) {
       }
     }
   } else if (g.kind === "wakanda_pulse") {
-    const r = g.radius || 125;
+    const r = g.radius || 185;
     if (g.warning) {
-      const pulse = 0.6 + Math.sin(timeSec * 18) * 0.4;
-      ctx.strokeStyle = `rgba(167, 139, 250, ${0.95 * pulse})`;
-      ctx.lineWidth = 3.5;
+      const pulse = 0.62 + Math.sin(timeSec * 20) * 0.38;
+      // Rising warning energy pillar
+      const wg = ctx.createLinearGradient(g.x, GROUND_Y - 140, g.x, GROUND_Y);
+      wg.addColorStop(0, "rgba(167, 139, 250, 0)");
+      wg.addColorStop(1, `rgba(139, 92, 246, ${0.34 * pulse})`);
+      ctx.fillStyle = wg;
+      ctx.fillRect(g.x - r, GROUND_Y - 140, r * 2, 140);
+
+      // Concentric glowing Vibranium rings
+      ctx.strokeStyle = `rgba(192, 132, 252, ${0.95 * pulse})`;
+      ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.ellipse(g.x, GROUND_Y - 2, r, 16, 0, 0, Math.PI * 2);
+      ctx.ellipse(g.x, GROUND_Y - 2, r, 20, 0, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.fillStyle = `rgba(124, 58, 237, ${0.22 * pulse})`;
+      ctx.fillStyle = `rgba(124, 58, 237, ${0.28 * pulse})`;
       ctx.fill();
 
-      ctx.font = "900 13px 'Microsoft JhengHei', sans-serif";
-      ctx.textAlign = "center";
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = "#000";
-      ctx.strokeText("汎合金蓄能 — 即將震飛", g.x, GROUND_Y - 26);
-      ctx.fillStyle = "#c4b5fd";
-      ctx.fillText("汎合金蓄能 — 即將震飛", g.x, GROUND_Y - 26);
-    } else {
-      const p = 1 - Math.max(0, g.timer / 0.55);
-      const grad = ctx.createLinearGradient(g.x, GROUND_Y - 220 * p, g.x, GROUND_Y);
-      grad.addColorStop(0, "rgba(167, 139, 250, 0)");
-      grad.addColorStop(0.6, `rgba(139, 92, 246, ${0.55 * (1 - p)})`);
-      grad.addColorStop(1, `rgba(45, 212, 191, ${0.72 * (1 - p)})`);
-      ctx.fillStyle = grad;
-      ctx.fillRect(g.x - r, GROUND_Y - 220, r * 2, 220);
-
-      ctx.strokeStyle = `rgba(45, 212, 191, ${1 - p})`;
-      ctx.lineWidth = 5;
+      ctx.strokeStyle = `rgba(45, 212, 191, ${0.88 * pulse})`;
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.ellipse(g.x, GROUND_Y - 2, r * (0.7 + p * 0.6), 20, 0, 0, Math.PI * 2);
+      ctx.ellipse(g.x, GROUND_Y - 2, r * (0.45 + ((timeSec * 2.2) % 0.55)), 13, 0, 0, Math.PI * 2);
       ctx.stroke();
-    }
-  } else if (g.kind === "asgard_surge") {
-    if (g.warning) {
-      const blink = Math.floor(timeSec * 8) % 2 === 0;
-      if (blink) {
-        ctx.font = "900 16px 'Microsoft JhengHei', sans-serif";
-        ctx.textAlign = "center";
-        ctx.lineWidth = 4;
-        ctx.strokeStyle = "#000";
-        ctx.strokeText("虹橋疾風即將啟動 — 加速＋輕盈跳躍", W / 2, 112);
-        ctx.fillStyle = "#fde047";
-        ctx.fillText("虹橋疾風即將啟動 — 加速＋輕盈跳躍", W / 2, 112);
-      }
-    } else if (g.active) {
-      const colors = ["rgba(45,212,191,0.36)", "rgba(253,224,71,0.36)", "rgba(167,139,250,0.32)"];
-      for (let i = 0; i < 14; i++) {
-        const y = 135 + (i * 31) % 370;
-        const speed = 460 + (i % 3) * 120;
-        const x = ((timeSec * speed) + i * 200) % (W + 240) - 120;
-        ctx.strokeStyle = colors[i % colors.length];
-        ctx.lineWidth = 3;
+
+      ctx.font = "900 13.5px 'Microsoft JhengHei', sans-serif";
+      ctx.textAlign = "center";
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = "#000";
+      ctx.strokeText("汎合金動能蓄能 — 快跳或舉防！", g.x, GROUND_Y - 30);
+      ctx.fillStyle = "#e879f9";
+      ctx.fillText("汎合金動能蓄能 — 快跳或舉防！", g.x, GROUND_Y - 30);
+    } else {
+      const p = 1 - Math.max(0, g.timer / 0.72);
+      const fade = Math.max(0, 1 - p);
+
+      // Massive Vibranium kinetic dome burst
+      const domeR = r * (0.45 + p * 0.95);
+      const domeGrad = ctx.createRadialGradient(g.x, GROUND_Y - 24, 12, g.x, GROUND_Y - 24, domeR);
+      domeGrad.addColorStop(0, `rgba(255, 255, 255, ${0.85 * fade})`);
+      domeGrad.addColorStop(0.32, `rgba(192, 132, 252, ${0.72 * fade})`);
+      domeGrad.addColorStop(0.68, `rgba(45, 212, 191, ${0.46 * fade})`);
+      domeGrad.addColorStop(1, "rgba(124, 58, 237, 0)");
+      ctx.fillStyle = domeGrad;
+      ctx.beginPath();
+      ctx.arc(g.x, GROUND_Y - 12, domeR, Math.PI, 0, false);
+      ctx.closePath();
+      ctx.fill();
+
+      // Double expanding shockwave rings
+      ctx.strokeStyle = `rgba(232, 121, 249, ${fade})`;
+      ctx.lineWidth = 7 * fade + 1;
+      ctx.beginPath();
+      ctx.ellipse(g.x, GROUND_Y - 3, r * (0.55 + p * 0.85), 24, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(45, 212, 191, ${fade})`;
+      ctx.lineWidth = 4.5 * fade + 1;
+      ctx.beginPath();
+      ctx.ellipse(g.x, GROUND_Y - 3, r * (0.35 + p * 1.1), 16, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Rising vertical kinetic energy streaks
+      ctx.strokeStyle = `rgba(255, 255, 255, ${0.7 * fade})`;
+      ctx.lineWidth = 3;
+      for (let i = -3; i <= 3; i++) {
+        const sx = g.x + i * (r * 0.24);
+        const h = (140 + (Math.abs(i) % 2) * 80) * p;
         ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x + 105, y);
+        ctx.moveTo(sx, GROUND_Y - 6);
+        ctx.lineTo(sx + i * 12 * p, GROUND_Y - h - 40);
+        ctx.stroke();
+      }
+    }
+  } else if (g.kind === "asgard_lightning") {
+    const r = g.radius || 82;
+    const bolts = [g.x1 || 320, g.x2 || (W - 320)];
+    for (const bx of bolts) {
+      if (g.warning) {
+        const pulse = 0.6 + Math.sin(timeSec * 18) * 0.4;
+        // Faint sky beam targeting column
+        const beamGrad = ctx.createLinearGradient(bx, 0, bx, GROUND_Y);
+        beamGrad.addColorStop(0, `rgba(125, 211, 252, ${0.18 * pulse})`);
+        beamGrad.addColorStop(1, `rgba(253, 224, 71, ${0.28 * pulse})`);
+        ctx.fillStyle = beamGrad;
+        ctx.fillRect(bx - r * 0.45, 0, r * 0.9, GROUND_Y);
+
+        // Floor rune lock-on ring
+        ctx.strokeStyle = `rgba(125, 211, 252, ${0.95 * pulse})`;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.ellipse(bx, GROUND_Y - 2, r, 14, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = `rgba(56, 189, 248, ${0.22 * pulse})`;
+        ctx.fill();
+
+        ctx.font = "900 12.5px 'Microsoft JhengHei', sans-serif";
+        ctx.textAlign = "center";
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#000";
+        ctx.strokeText("虹橋落雷鎖定", bx, GROUND_Y - 24);
+        ctx.fillStyle = "#fde047";
+        ctx.fillText("虹橋落雷鎖定", bx, GROUND_Y - 24);
+      } else {
+        const fade = Math.max(0, g.timer / 0.48);
+        // Outer prismatic Bifrost glow column
+        const glow = ctx.createLinearGradient(bx - 56, 0, bx + 56, 0);
+        glow.addColorStop(0, "rgba(167, 139, 250, 0)");
+        glow.addColorStop(0.28, `rgba(56, 189, 248, ${0.52 * fade})`);
+        glow.addColorStop(0.5, `rgba(255, 255, 255, ${0.95 * fade})`);
+        glow.addColorStop(0.72, `rgba(253, 224, 71, ${0.48 * fade})`);
+        glow.addColorStop(1, "rgba(45, 212, 191, 0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(bx - 56, 0, 112, GROUND_Y);
+
+        // Jagged electric lightning bolt core
+        ctx.strokeStyle = `rgba(255, 255, 255, ${fade})`;
+        ctx.lineWidth = 7 * fade + 2;
+        ctx.beginPath();
+        ctx.moveTo(bx, 0);
+        for (let seg = 1; seg <= 9; seg++) {
+          const sy = (GROUND_Y / 9) * seg;
+          const jitter = seg === 9 ? 0 : Math.sin(timeSec * 85 + seg * 3.1 + bx) * 26;
+          ctx.lineTo(bx + jitter, sy);
+        }
+        ctx.stroke();
+
+        // Ground impact shockwave
+        ctx.strokeStyle = `rgba(125, 211, 252, ${fade})`;
+        ctx.lineWidth = 5 * fade + 1;
+        ctx.beginPath();
+        ctx.ellipse(bx, GROUND_Y - 2, r * (1.1 - fade * 0.45), 18, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
     }
   } else if (g.kind === "sanctum_portals") {
     const pxList = [g.x1 || 210, g.x2 || (W - 210)];
-    for (const px of pxList) {
-      const py = GROUND_Y - 58;
-      // Glowing outer spark ring (Sling-Ring style)
-      const grad = ctx.createRadialGradient(px, py, 10, px, py, 52);
-      grad.addColorStop(0, "rgba(251, 146, 60, 0.25)");
-      grad.addColorStop(0.65, "rgba(245, 158, 11, 0.14)");
-      grad.addColorStop(1, "rgba(245, 158, 11, 0)");
-      ctx.fillStyle = grad;
+    for (let idx = 0; idx < pxList.length; idx++) {
+      const px = pxList[idx];
+      const py = GROUND_Y - 64;
+      const rx = 38;
+      const ry = 60;
+      const spinDir = idx === 0 ? 1 : -1;
+
+      // Ground reflection on polished wooden floor
+      const floorGlow = ctx.createRadialGradient(px, GROUND_Y + 2, 4, px, GROUND_Y + 2, 56);
+      floorGlow.addColorStop(0, "rgba(251, 146, 60, 0.45)");
+      floorGlow.addColorStop(0.5, "rgba(168, 85, 247, 0.16)");
+      floorGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = floorGlow;
       ctx.beginPath();
-      ctx.ellipse(px, py, 36, 56, 0, 0, Math.PI * 2);
+      ctx.ellipse(px, GROUND_Y + 2, 56, 13, 0, 0, Math.PI * 2);
       ctx.fill();
 
+      // Clipped deep cosmic galaxy vortex inside the portal!
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(px, py, rx - 2, ry - 2, 0, 0, Math.PI * 2);
+      ctx.clip();
+
+      const vortex = ctx.createRadialGradient(px, py, 2, px, py, ry);
+      vortex.addColorStop(0, "#1e1040");
+      vortex.addColorStop(0.42, "#0d1230");
+      vortex.addColorStop(0.76, "#06081a");
+      vortex.addColorStop(1, "#3b1708");
+      ctx.fillStyle = vortex;
+      ctx.fillRect(px - rx, py - ry, rx * 2, ry * 2);
+
+      // Rotating cosmic nebula spiral arms
+      for (let arm = 0; arm < 3; arm++) {
+        const baseA = timeSec * 1.4 * spinDir + (arm * Math.PI * 2) / 3;
+        ctx.strokeStyle = arm === 0 ? "rgba(139, 92, 246, 0.36)" : arm === 1 ? "rgba(56, 189, 248, 0.28)" : "rgba(251, 191, 36, 0.22)";
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        for (let t = 0; t <= 16; t++) {
+          const frac = t / 16;
+          const a = baseA + frac * 3.1 * spinDir;
+          const sx = px + Math.cos(a) * (rx * 0.85 * frac);
+          const sy = py + Math.sin(a) * (ry * 0.85 * frac);
+          if (t === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+        ctx.stroke();
+      }
+
+      // Twinkling deep-space stars inside the vortex
+      for (let s = 0; s < 22; s++) {
+        const angle = (s * 2.399) + timeSec * (0.28 + (s % 3) * 0.14) * spinDir;
+        const dist = 0.16 + ((s * 0.173) % 0.78);
+        const sx = px + Math.cos(angle) * rx * dist;
+        const sy = py + Math.sin(angle) * ry * dist;
+        const tw = 0.45 + 0.55 * Math.sin(timeSec * 6 + s * 1.7);
+        ctx.fillStyle = s % 5 === 0 ? `rgba(125,211,252,${tw})` : s % 4 === 0 ? `rgba(253,230,138,${tw})` : `rgba(255,255,255,${tw})`;
+        const sz = s % 6 === 0 ? 2.6 : 1.5;
+        ctx.fillRect(sx - sz / 2, sy - sz / 2, sz, sz);
+      }
+      ctx.restore();
+
+      // Multi-layered fiery Sling-Ring perimeter halo
+      ctx.strokeStyle = "rgba(234, 88, 12, 0.42)";
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
       ctx.strokeStyle = "#f97316";
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 6;
       ctx.beginPath();
-      ctx.ellipse(px, py, 24, 48, 0, 0, Math.PI * 2);
+      ctx.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.strokeStyle = "#fde68a";
-      ctx.lineWidth = 2;
-      ctx.setLineDash([7, 5]);
-      ctx.lineDashOffset = -timeSec * 42;
+      ctx.strokeStyle = "#fef3c7";
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.ellipse(px, py, 28, 52, 0, 0, Math.PI * 2);
+      ctx.ellipse(px, py, rx - 1, ry - 1, 0, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.setLineDash([]);
 
-      ctx.font = "900 11.5px 'Microsoft JhengHei', sans-serif";
+      // Tangential flying sparks spinning off the fiery rim
+      for (let k = 0; k < 20; k++) {
+        const a = timeSec * 3.4 * spinDir + (k * Math.PI * 2) / 20;
+        const spX = px + Math.cos(a) * rx;
+        const spY = py + Math.sin(a) * ry;
+        const tx = -Math.sin(a) * spinDir;
+        const ty = Math.cos(a) * spinDir;
+        const len = 8 + (k % 3) * 6;
+        ctx.strokeStyle = k % 2 === 0 ? "#fde047" : "#fb923c";
+        ctx.lineWidth = k % 3 === 0 ? 2.4 : 1.5;
+        ctx.beginPath();
+        ctx.moveTo(spX, spY);
+        ctx.lineTo(spX + tx * len + (Math.cos(a) * 4), spY + ty * len + (Math.sin(a) * 4));
+        ctx.stroke();
+      }
+
+      ctx.font = "900 12px 'Microsoft JhengHei', sans-serif";
       ctx.textAlign = "center";
       ctx.lineWidth = 3;
       ctx.strokeStyle = "#000";
-      ctx.strokeText("秘法傳送門", px, py - 62);
+      ctx.strokeText("秘法傳送門", px, py - ry - 10);
       ctx.fillStyle = "#fde68a";
-      ctx.fillText("秘法傳送門", px, py - 62);
+      ctx.fillText("秘法傳送門", px, py - ry - 10);
     }
   }
   ctx.restore();
