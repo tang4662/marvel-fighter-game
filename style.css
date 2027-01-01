@@ -3538,3 +3538,27 @@ kbd {
   color: #cbd5e1;
   white-space: nowrap;
 }
+
+
+/* ---------- v1.8: Cinema Trailer Scrubber & Shot Tag ---------- */
+.promo-shot-tag {
+  font-size: 12px;
+  font-weight: 700;
+  color: #f6cf7f;
+  background: rgba(226, 162, 56, 0.12);
+  border: 1px solid rgba(226, 162, 56, 0.35);
+  border-radius: 2px;
+  padding: 4px 10px;
+  white-space: nowrap;
+}
+
+.promo-track {
+  position: relative;
+  height: 8px;
+  cursor: pointer;
+  transition: height 0.12s ease;
+}
+
+.promo-track:hover {
+  height: 11px;
+}
