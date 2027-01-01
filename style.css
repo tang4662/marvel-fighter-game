@@ -3401,16 +3401,35 @@ kbd {
   text-align: center;
 }
 
+.battle-options-bar .opt-group {
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  height: auto !important;
+}
+
 .opt-group-items {
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  height: auto !important;
   flex-direction: row !important;
   align-items: center !important;
   justify-content: space-between !important;
+  gap: 12px !important;
   padding-top: 8px;
   border-top: 1px solid rgba(255, 255, 255, 0.07);
 }
 
+.opt-group-items .opt-label {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .opt-group-items .item-toggle-btn {
-  min-width: 180px;
+  flex: 0 0 auto !important;
+  width: auto !important;
+  height: 36px !important;
+  min-width: 190px;
+  padding: 0 18px !important;
 }
 
 .modal-card:has(#screen-local-select:not(.hidden)) {
