@@ -304,7 +304,7 @@ const AI_DIFF_META = {
   normal: {
     id: "normal",
     short: "普通",
-    label: "⚔️ 普通",
+    label: "普通",
     reactWindow: 0.52,
     blockMult: 1.0,
     evadeJumpMult: 1.0,
@@ -879,7 +879,7 @@ function wireConnection(conn, beforeOpen = null) {
       updateLobbyUI();
     } else {
       gameState.bannerText = "對方已斷線";
-      gameState.winnerText = "連線中斷，可按「🎮 模式／選角」重新開房";
+      gameState.winnerText = "連線中斷，可按「模式／選角」重新開房";
       gameState.phase = "match_over";
     }
   });
@@ -1314,10 +1314,10 @@ function applyDeviceLayout() {
   document.body.classList.toggle("is-landscape", isLandscape);
   if (deviceBadgeEl) {
     deviceBadgeEl.textContent = dev === "phone"
-      ? "📱 手機觸控版面 · 下滑看說明"
+      ? "手機觸控版"
       : dev === "tablet"
-        ? "📲 平板觸控版面 · 下滑看說明"
-        : "💻 電腦鍵盤版面 · NANO BANANA 3";
+        ? "平板觸控版"
+        : "電腦鍵盤版";
   }
   return dev;
 }
@@ -1394,8 +1394,8 @@ function updateTouchSkillLabels() {
 const MOVELIST_SPECS = {
   spidey: {
     passive: [
-      '<li class="mv-passive">⚡ <strong>特性：</strong>二段跳滑翔 · 空中 +15% · 感應防禦反擊</li>',
-      '<li class="mv-passive">🎯 <strong>招式：</strong>連拳 · 飛踢 · 蛛絲減速 · 超必殺</li>',
+      '<li class="mv-passive"><strong>特性：</strong>二段跳滑翔 · 空中 +15% · 感應防禦反擊</li>',
+      '<li class="mv-passive"><strong>招式：</strong>連拳 · 飛踢 · 蛛絲減速 · 超必殺</li>',
     ],
     jump: "二段跳 / 滑翔",
     block: "感應防禦(反擊)",
@@ -1406,8 +1406,8 @@ const MOVELIST_SPECS = {
   },
   cap: {
     passive: [
-      '<li class="mv-passive">🛡 <strong>特性：</strong>85% 強化盾防 · 擋招蓄能 +20%</li>',
-      '<li class="mv-passive">🎯 <strong>招式：</strong>直拳 · 盾擊 · 迴旋飛盾 · 超必殺</li>',
+      '<li class="mv-passive"><strong>特性：</strong>85% 強化盾防 · 擋招蓄能 +20%</li>',
+      '<li class="mv-passive"><strong>招式：</strong>直拳 · 盾擊 · 迴旋飛盾 · 超必殺</li>',
     ],
     jump: "高跳 / 跳背",
     block: "舉盾防禦(蓄能)",
@@ -1418,8 +1418,8 @@ const MOVELIST_SPECS = {
   },
   hulk: {
     passive: [
-      '<li class="mv-passive">💥 <strong>特性：</strong>210 高血量 · 擋招／低血觸發伽瑪狂怒</li>',
-      '<li class="mv-passive">🎯 <strong>招式：</strong>重拳 · 浩克猛砸 · 雷霆衝擊波 · 震地超必殺</li>',
+      '<li class="mv-passive"><strong>特性：</strong>210 高血量 · 擋招／低血觸發伽瑪狂怒</li>',
+      '<li class="mv-passive"><strong>招式：</strong>重拳 · 浩克猛砸 · 雷霆衝擊波 · 震地超必殺</li>',
     ],
     jump: "高跳 / 跳背",
     block: "剛體防禦(狂怒)",
@@ -1430,8 +1430,8 @@ const MOVELIST_SPECS = {
   },
   ironman: {
     passive: [
-      '<li class="mv-passive">🚀 <strong>特性：</strong>噴射二段跳懸浮 · 反應爐防禦超載 +18%</li>',
-      '<li class="mv-passive">🎯 <strong>招式：</strong>直拳 · 噴射衝撞 · 掌心衝擊砲 · 集束砲</li>',
+      '<li class="mv-passive"><strong>特性：</strong>噴射二段跳懸浮 · 反應爐防禦超載 +18%</li>',
+      '<li class="mv-passive"><strong>招式：</strong>直拳 · 噴射衝撞 · 掌心衝擊砲 · 集束砲</li>',
     ],
     jump: "噴射二段跳/懸浮",
     block: "力場防禦(超載)",
@@ -1533,8 +1533,8 @@ function updateMovelistUI() {
     const p2Who = net.active ? "2P" : (aiEnabled ? `電腦(${AI_DIFF_META[aiDifficulty].short})` : "2P");
     const mirrorNote = p1Id === p2Id ? " · 鏡像異色區分" : "";
     const stName = (STAGE_META[activeStageId] || STAGE_META.harbor).zhName;
-    const itemNote = itemsEnabled ? "💎 隨機寶石空投：開" : "🚫 無道具純技術";
-    movelistTip.innerHTML = `💡 <strong>1P ${heroLabel[p1Id]} VS ${p2Who} ${heroLabel[p2Id]}</strong>${mirrorNote} · 📍 ${stName} · ${itemNote} · 雙擊方向衝刺 · 瞬間舉防完美防禦 · 按 <kbd>P</kbd>/<kbd>Esc</kbd> 暫停`;
+    const itemNote = itemsEnabled ? "寶石空投：開啟" : "寶石空投：關閉";
+    movelistTip.innerHTML = `<span class="tip-primary"><strong>1P ${heroLabel[p1Id]} VS ${p2Who} ${heroLabel[p2Id]}</strong>${mirrorNote} · ${stName} · ${itemNote}</span><span class="tip-secondary">雙擊方向衝刺 · 瞬間舉防完美防禦 · 按 <kbd>P</kbd>/<kbd>Esc</kbd> 暫停</span>`;
   }
 }
 
@@ -1615,16 +1615,16 @@ function syncResultOverlayUI() {
 
   if (resultWinnerTitle) {
     resultWinnerTitle.textContent = p1Won
-      ? `🏆 1P ${p1Meta.zhName} 獲勝！`
+      ? `1P ${p1Meta.zhName} 獲勝`
       : p2Won
-        ? `🏆 ${p2SideLabel} ${p2Meta.zhName} 獲勝！`
-        : "🤝 平手 DRAW GAME！";
+        ? `${p2SideLabel} ${p2Meta.zhName} 獲勝`
+        : "雙方平手";
   }
   if (resultScorePill) resultScorePill.textContent = `比數 ${gameState.p1Wins} : ${gameState.p2Wins}`;
-  if (resultTimePill) resultTimePill.textContent = `⏱ 比賽時間 ${formatMatchTime(gameState.matchStats.elapsedSec)}`;
+  if (resultTimePill) resultTimePill.textContent = `比賽時間 ${formatMatchTime(gameState.matchStats.elapsedSec)}`;
   if (resultStagePill) {
     const stName = (STAGE_META[activeStageId] || STAGE_META.harbor).zhName;
-    resultStagePill.textContent = `📍 ${stName}`;
+    resultStagePill.textContent = stName;
   }
 
   if (resultCardP1) resultCardP1.classList.toggle("is-winner", p1Won);
@@ -1649,17 +1649,17 @@ function syncResultOverlayUI() {
     const myVoted = net.role === "host" ? v1 : v2;
     if (resultRematchStatus) {
       resultRematchStatus.classList.remove("hidden");
-      resultRematchStatus.textContent = `連線再戰確認（雙方同意即開戰）：1P ${v1 ? "✅ 已同意" : "⏳ 等待中"} · 2P ${v2 ? "✅ 已同意" : "⏳ 等待中"}`;
+      resultRematchStatus.textContent = `連線再戰確認：1P ${v1 ? "已同意" : "等待中"} · 2P ${v2 ? "已同意" : "等待中"}`;
     }
     if (btnResultRematch) {
       btnResultRematch.disabled = myVoted;
-      btnResultRematch.textContent = myVoted ? "✅ 已同意，等待對手..." : "⚔️ 同意再戰一場";
+      btnResultRematch.textContent = myVoted ? "已同意，等待對手…" : "同意再戰一場";
     }
   } else {
     if (resultRematchStatus) resultRematchStatus.classList.add("hidden");
     if (btnResultRematch) {
       btnResultRematch.disabled = false;
-      btnResultRematch.textContent = "⚔️ 再戰一場";
+      btnResultRematch.textContent = "再戰一場";
     }
   }
 }
@@ -1748,8 +1748,8 @@ function updateLocalSelectUI() {
   const nameMap = Object.fromEntries(HERO_ORDER.map((id) => [id, HERO_META[id].zhName]));
   const p2Label = aiEnabled ? `電腦(${diffShort})` : "2P";
   const stageTxt = selectedStageChoice === "random" ? "隨機地圖" : STAGE_META[selectedStageChoice].zhName;
-  const itemTxt = itemsEnabled ? "💎寶石開" : "無道具";
-  localMatchupPreview.textContent = `1P ${nameMap[p1Hero]} VS ${p2Label} ${nameMap[p2HeroOverride]} · 📍${stageTxt} · ${itemTxt}`;
+  const itemTxt = itemsEnabled ? "寶石空投開" : "無道具";
+  localMatchupPreview.textContent = `1P ${nameMap[p1Hero]} VS ${p2Label} ${nameMap[p2HeroOverride]} · ${stageTxt} · ${itemTxt}`;
   if (mirrorHintEl) {
     mirrorHintEl.classList.toggle("hidden", p1Hero !== p2HeroOverride);
   }
@@ -1773,7 +1773,7 @@ function syncBattleOptionsUI() {
     if (!btn) continue;
     btn.classList.toggle("is-on", itemsEnabled);
     btn.setAttribute("aria-pressed", String(itemsEnabled));
-    btn.textContent = itemsEnabled ? "💎 隨機寶石／補給：開啟" : "🚫 隨機寶石／補給：關閉";
+    btn.textContent = itemsEnabled ? "隨機空投：開啟" : "隨機空投：關閉";
     if (isOnlineBtn) btn.disabled = isOnlineGuest;
   }
   if (onlineOptNoteEl) {
@@ -2450,7 +2450,7 @@ function syncPauseUI() {
   }
   if (btnPause) {
     btnPause.disabled = !canPauseNow() && !gameState.paused;
-    btnPause.textContent = gameState.paused ? "▶ 繼續" : "⏸ 暫停";
+    btnPause.textContent = gameState.paused ? "繼續" : "暫停";
     btnPause.classList.toggle("is-paused", !!gameState.paused);
   }
 }
