@@ -34,7 +34,7 @@ input, textarea {
 
 .arcade-shell {
   width: 100%;
-  max-width: 1720px;
+  max-width: 1860px;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -165,8 +165,8 @@ input, textarea {
   width: 100%;
   max-width: 100%;
   height: auto;
-  max-height: calc(100dvh - 98px);
-  aspect-ratio: 1240 / 580;
+  max-height: calc(100dvh - 104px);
+  aspect-ratio: 1240 / 690;
   object-fit: contain;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
@@ -832,10 +832,35 @@ body.device-phone .arena-stage-row .p2-card {
 }
 
 @media (min-width: 900px) {
+  body:not(.device-phone):not(.device-tablet) {
+    align-items: stretch;
+  }
+
+  body:not(.device-phone):not(.device-tablet) .arcade-shell {
+    min-height: calc(100dvh - clamp(8px, 1.6vw, 20px));
+  }
+
   body:not(.device-phone) .arena-stage-row {
-    grid-template-columns: clamp(148px, 12.2vw, 184px) minmax(0, 1fr) clamp(148px, 12.2vw, 184px);
+    grid-template-columns: clamp(144px, 11.2vw, 174px) minmax(0, 1fr) clamp(144px, 11.2vw, 174px);
     gap: 10px;
     align-items: stretch;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  body:not(.device-phone):not(.device-tablet) .arena-stage-row .stage-frame {
+    align-self: center;
+    justify-self: center;
+    width: min(100%, calc((100dvh - 122px) * 1240 / 690));
+    max-width: 100%;
+    height: auto;
+  }
+
+  body:not(.device-phone):not(.device-tablet) #game-canvas {
+    width: 100%;
+    height: auto;
+    max-width: 100%;
+    max-height: calc(100dvh - 122px);
   }
 
   body:not(.device-phone) .arena-stage-row .p1-card {

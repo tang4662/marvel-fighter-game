@@ -5,8 +5,8 @@ const canvas = document.getElementById("game-canvas");
 const ctx = canvas.getContext("2d");
 
 const W = canvas.width;   // 1240
-const H = canvas.height;  // 580
-const GROUND_Y = 516;
+const H = canvas.height;  // 690
+const GROUND_Y = H - 64;
 const GRAVITY = 1750;
 const STAGE_LEFT = 55;
 const STAGE_RIGHT = W - 55;
@@ -5189,9 +5189,9 @@ function drawArcadeHUD() {
   }
 
   // ==========================================================================
-  // Clean Bottom Skill Cooldown & Super Meter Strip (y = 522..580)
+  // Clean Bottom Skill Cooldown & Super Meter Strip (y = H-58..H)
   // ==========================================================================
-  const stripY = 522;
+  const stripY = H - 58;
   ctx.fillStyle = "rgba(9, 13, 28, 0.92)";
   ctx.fillRect(0, stripY, W, H - stripY);
   ctx.fillStyle = "#fbbf24";
