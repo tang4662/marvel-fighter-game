@@ -100,19 +100,17 @@ const COMBAT_CONFIG = {
     heliWindDuration: 4.5,     // 強風持續時間（秒）
     heliWindGroundPush: 72,    // 地面推力（px/s）
     heliWindAirPush: 155,      // 空中推力（px/s）
-    wakandaPulseInterval: 12.5,// 瓦干達廣場：汎合金脈衝間隔（秒）
-    wakandaPulseDuration: 6.0, // 脈衝區持續時間（秒）
-    wakandaPulseRadius: 96,    // 脈衝區半徑（px）
-    wakandaMeterPerSec: 16,    // 站入每秒回氣力
-    asgardSurgeInterval: 13.0, // 阿斯嘉彩虹橋：虹橋加速間隔（秒）
+    wakandaPulseInterval: 11.5,// 瓦干達廣場：汎合金動能震波間隔（秒）
+    wakandaPulseWarn: 1.3,     // 震波蓄能預警時間（秒）
+    wakandaPulseRadius: 125,   // 震波彈飛半徑（px）
+    wakandaLaunchVy: -690,     // 動能彈飛初速（px/s）
+    asgardSurgeInterval: 13.0, // 阿斯嘉彩虹橋：虹橋疾風間隔（秒）
     asgardSurgeWarn: 1.4,      // 預警時間（秒）
-    asgardSurgeDuration: 4.5,  // 加速持續時間（秒）
-    asgardSpeedBonus: 72,      // 移動加速加成（px/s）
-    sanctumRuneInterval: 13.5, // 至聖所大廳：秘法法陣間隔（秒）
-    sanctumRuneDuration: 6.0,  // 法陣持續時間（秒）
-    sanctumRuneRadius: 92,     // 法陣半徑（px）
-    sanctumHealPerSec: 4.5,    // 站入每秒微幅回血
-    sanctumMeterPerSec: 12,    // 站入每秒回氣力
+    asgardSurgeDuration: 5.0,  // 加速持續時間（秒）
+    asgardSpeedBonus: 92,      // 移動加速加成（px/s）
+    sanctumPortalInterval: 12.5,// 至聖所大廳：秘法傳送門間隔（秒）
+    sanctumPortalDuration: 8.5,// 傳送門開啟時間（秒）
+    sanctumPortalCooldown: 1.3,// 傳送冷卻時間（秒，避免無限循環）
   },
 };
 
@@ -1116,6 +1114,8 @@ function buildSnapshot() {
       ? {
           kind: gameState.stageGimmick.kind,
           x: Math.round(gameState.stageGimmick.x || 0),
+          x1: Math.round(gameState.stageGimmick.x1 || 0),
+          x2: Math.round(gameState.stageGimmick.x2 || 0),
           y: Math.round(gameState.stageGimmick.y || 0),
           hp: gameState.stageGimmick.hp || 0,
           landed: !!gameState.stageGimmick.landed,
@@ -4173,14 +4173,15 @@ function updateStageGimmick(dt) {
       } else if (activeStageId === "wakanda") {
         gameState.stageGimmick = {
           kind: "wakanda_pulse",
-          x: randX,
+          x: Math.round(320 + Math.random() * (W - 640)),
           y: GROUND_Y,
           radius: cfg.wakandaPulseRadius,
-          active: true,
-          timer: cfg.wakandaPulseDuration,
+          warning: true,
+          active: false,
+          timer: cfg.wakandaPulseWarn,
         };
-        sfx.itemSpawn();
-        spawnCallout("汎合金脈衝啟動！(站入加速集氣與護盾)", randX, GROUND_Y - 120, "#2dd4bf", 0.98);
+        playTone({ freq: 240, endFreq: 520, duration: 0.3, type: "sawtooth", gain: 0.08 });
+        spawnCallout("汎合金動能蓄能！即將彈飛震波", gameState.stageGimmick.x, GROUND_Y - 118, "#a78bfa", 1.0);
       } else if (activeStageId === "asgard") {
         gameState.stageGimmick = {
           kind: "asgard_surge",
@@ -4189,18 +4190,21 @@ function updateStageGimmick(dt) {
           timer: cfg.asgardSurgeWarn,
         };
         playTone({ freq: 520, endFreq: 860, duration: 0.28, type: "triangle", gain: 0.11 });
-        spawnCallout("虹橋疾風即將開啟！（雙方移速提升）", W / 2, 145, "#fde047", 1.0);
+        spawnCallout("虹橋疾風即將開啟！（雙方加速＋輕盈跳躍）", W / 2, 145, "#fde047", 1.0);
       } else if (activeStageId === "sanctum") {
         gameState.stageGimmick = {
-          kind: "sanctum_rune",
-          x: randX,
+          kind: "sanctum_portals",
+          x1: 210,
+          x2: W - 210,
           y: GROUND_Y,
-          radius: cfg.sanctumRuneRadius,
+          radius: 56,
           active: true,
-          timer: cfg.sanctumRuneDuration,
+          timer: cfg.sanctumPortalDuration,
+          cd1: 0,
+          cd2: 0,
         };
         sfx.itemSpawn();
-        spawnCallout("秘法法陣浮現！(站入微幅回血＋集氣)", randX, GROUND_Y - 120, "#fbbf24", 0.98);
+        spawnCallout("秘法傳送門開啟！(走入瞬移至對側)", W / 2, 140, "#fbbf24", 1.0);
       }
     }
     return;
@@ -4295,24 +4299,25 @@ function updateStageGimmick(dt) {
     }
   } else if (g.kind === "wakanda_pulse") {
     g.timer -= dt;
-    for (const f of [gameState.p1, gameState.p2]) {
-      if (f.alive && f.y >= GROUND_Y - 40 && Math.abs(f.x - g.x) <= g.radius) {
-        f.meter = Math.min(f.maxMeter, f.meter + cfg.wakandaMeterPerSec * dt);
-        if (Math.random() < 0.26) {
-          gameState.particles.push({
-            x: f.x + (Math.random() - 0.5) * 44,
-            y: GROUND_Y - 6,
-            vx: 0,
-            vy: -120 - Math.random() * 65,
-            life: 0.36,
-            maxLife: 0.36,
-            size: 4,
-            color: Math.random() < 0.5 ? "#2dd4bf" : "#fbbf24",
-          });
+    if (g.warning) {
+      if (g.timer <= 0) {
+        // Trigger Vibranium kinetic launch eruption!
+        g.warning = false;
+        g.active = true;
+        g.timer = 0.55;
+        gameState.shake = Math.max(gameState.shake || 0, 10);
+        playTone({ freq: 160, endFreq: 55, duration: 0.34, type: "sawtooth", gain: 0.14 });
+        spawnSparks(g.x, GROUND_Y - 10, "#a78bfa", 22, 340);
+        spawnSparks(g.x, GROUND_Y - 10, "#2dd4bf", 14, 280);
+        for (const f of [gameState.p1, gameState.p2]) {
+          if (f.alive && f.y >= GROUND_Y - 38 && Math.abs(f.x - g.x) <= g.radius) {
+            f.vy = cfg.wakandaLaunchVy;
+            f.y = GROUND_Y - 4;
+            spawnCallout("動能彈飛！", f.x, f.y - 120, "#c4b5fd", 0.85);
+          }
         }
       }
-    }
-    if (g.timer <= 0) {
+    } else if (g.timer <= 0) {
       gameState.stageGimmick = null;
       gameState.nextStageGimmickTimer = cfg.wakandaPulseInterval;
     }
@@ -4326,10 +4331,14 @@ function updateStageGimmick(dt) {
       }
     } else if (g.active) {
       for (const f of [gameState.p1, gameState.p2]) {
-        if (!f.alive || f.state !== "move") continue;
-        const dir = f.vx >= 0 ? 1 : -1;
-        if (Math.abs(f.vx) > 20) {
+        if (!f.alive) continue;
+        if (f.state === "move" && Math.abs(f.vx) > 20) {
+          const dir = f.vx >= 0 ? 1 : -1;
           f.x = Math.max(STAGE_LEFT, Math.min(STAGE_RIGHT, f.x + dir * cfg.asgardSpeedBonus * dt));
+        }
+        // Subtle Bifrost low-gravity float for exciting aerial play
+        if (f.y < GROUND_Y - 2 && f.vy > 0) {
+          f.vy -= GRAVITY * 0.22 * dt;
         }
       }
       if (g.timer <= 0) {
@@ -4337,29 +4346,35 @@ function updateStageGimmick(dt) {
         gameState.nextStageGimmickTimer = cfg.asgardSurgeInterval;
       }
     }
-  } else if (g.kind === "sanctum_rune") {
+  } else if (g.kind === "sanctum_portals") {
     g.timer -= dt;
-    for (const f of [gameState.p1, gameState.p2]) {
-      if (f.alive && f.y >= GROUND_Y - 40 && Math.abs(f.x - g.x) <= g.radius) {
-        f.hp = Math.min(f.maxHp, f.hp + cfg.sanctumHealPerSec * dt);
-        f.meter = Math.min(f.maxMeter, f.meter + cfg.sanctumMeterPerSec * dt);
-        if (Math.random() < 0.25) {
-          gameState.particles.push({
-            x: f.x + (Math.random() - 0.5) * 42,
-            y: GROUND_Y - 8,
-            vx: (Math.random() - 0.5) * 26,
-            vy: -95 - Math.random() * 55,
-            life: 0.42,
-            maxLife: 0.42,
-            size: 4,
-            color: "#fbbf24",
-          });
-        }
+    g.cd1 = Math.max(0, (g.cd1 || 0) - dt);
+    g.cd2 = Math.max(0, (g.cd2 || 0) - dt);
+    for (const [idx, f] of [[1, gameState.p1], [2, gameState.p2]]) {
+      if (!f.alive || f.state === "thrown" || f.state === "throw_hold") continue;
+      const cd = idx === 1 ? g.cd1 : g.cd2;
+      if (cd > 0) continue;
+      if (Math.abs(f.x - g.x1) < 34 && f.y >= GROUND_Y - 75) {
+        spawnSparks(g.x1, f.y - 46, "#fbbf24", 16, 260);
+        f.x = g.x2 - 44;
+        spawnSparks(f.x, f.y - 46, "#f97316", 18, 280);
+        playTone({ freq: 620, endFreq: 980, duration: 0.16, type: "sine", gain: 0.1 });
+        spawnCallout("瞬移！", f.x, f.y - 125, "#fde68a", 0.72);
+        if (idx === 1) g.cd1 = cfg.sanctumPortalCooldown;
+        else g.cd2 = cfg.sanctumPortalCooldown;
+      } else if (Math.abs(f.x - g.x2) < 34 && f.y >= GROUND_Y - 75) {
+        spawnSparks(g.x2, f.y - 46, "#fbbf24", 16, 260);
+        f.x = g.x1 + 44;
+        spawnSparks(f.x, f.y - 46, "#f97316", 18, 280);
+        playTone({ freq: 620, endFreq: 980, duration: 0.16, type: "sine", gain: 0.1 });
+        spawnCallout("瞬移！", f.x, f.y - 125, "#fde68a", 0.72);
+        if (idx === 1) g.cd1 = cfg.sanctumPortalCooldown;
+        else g.cd2 = cfg.sanctumPortalCooldown;
       }
     }
     if (g.timer <= 0) {
       gameState.stageGimmick = null;
-      gameState.nextStageGimmickTimer = cfg.sanctumRuneInterval;
+      gameState.nextStageGimmickTimer = cfg.sanctumPortalInterval;
     }
   }
 }
@@ -5017,32 +5032,39 @@ function drawStageGimmick(timeSec) {
       }
     }
   } else if (g.kind === "wakanda_pulse") {
-    const pulse = 0.72 + Math.sin(timeSec * 8) * 0.25;
-    const r = g.radius || 96;
-    const grad = ctx.createLinearGradient(g.x, GROUND_Y - 125, g.x, GROUND_Y);
-    grad.addColorStop(0, "rgba(45, 212, 191, 0)");
-    grad.addColorStop(1, `rgba(45, 212, 191, ${0.32 * pulse})`);
-    ctx.fillStyle = grad;
-    ctx.fillRect(g.x - r, GROUND_Y - 125, r * 2, 125);
+    const r = g.radius || 125;
+    if (g.warning) {
+      const pulse = 0.6 + Math.sin(timeSec * 18) * 0.4;
+      ctx.strokeStyle = `rgba(167, 139, 250, ${0.95 * pulse})`;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.ellipse(g.x, GROUND_Y - 2, r, 16, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = `rgba(124, 58, 237, ${0.22 * pulse})`;
+      ctx.fill();
 
-    ctx.strokeStyle = `rgba(251, 191, 36, ${0.9 * pulse})`;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.ellipse(g.x, GROUND_Y - 2, r, 14, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = `rgba(45, 212, 191, ${0.85 * pulse})`;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(g.x, GROUND_Y - 2, r * 0.68, 9, 0, 0, Math.PI * 2);
-    ctx.stroke();
+      ctx.font = "900 13px 'Microsoft JhengHei', sans-serif";
+      ctx.textAlign = "center";
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#000";
+      ctx.strokeText("汎合金蓄能 — 即將震飛", g.x, GROUND_Y - 26);
+      ctx.fillStyle = "#c4b5fd";
+      ctx.fillText("汎合金蓄能 — 即將震飛", g.x, GROUND_Y - 26);
+    } else {
+      const p = 1 - Math.max(0, g.timer / 0.55);
+      const grad = ctx.createLinearGradient(g.x, GROUND_Y - 220 * p, g.x, GROUND_Y);
+      grad.addColorStop(0, "rgba(167, 139, 250, 0)");
+      grad.addColorStop(0.6, `rgba(139, 92, 246, ${0.55 * (1 - p)})`);
+      grad.addColorStop(1, `rgba(45, 212, 191, ${0.72 * (1 - p)})`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(g.x - r, GROUND_Y - 220, r * 2, 220);
 
-    ctx.font = "900 12px 'Microsoft JhengHei', sans-serif";
-    ctx.textAlign = "center";
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = "#000";
-    ctx.strokeText("汎合金脈衝 (+氣力)", g.x, GROUND_Y - 24);
-    ctx.fillStyle = "#5eead4";
-    ctx.fillText("汎合金脈衝 (+氣力)", g.x, GROUND_Y - 24);
+      ctx.strokeStyle = `rgba(45, 212, 191, ${1 - p})`;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.ellipse(g.x, GROUND_Y - 2, r * (0.7 + p * 0.6), 20, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
   } else if (g.kind === "asgard_surge") {
     if (g.warning) {
       const blink = Math.floor(timeSec * 8) % 2 === 0;
@@ -5051,51 +5073,61 @@ function drawStageGimmick(timeSec) {
         ctx.textAlign = "center";
         ctx.lineWidth = 4;
         ctx.strokeStyle = "#000";
-        ctx.strokeText("虹橋疾風即將啟動 — 雙方移速提升", W / 2, 112);
+        ctx.strokeText("虹橋疾風即將啟動 — 加速＋輕盈跳躍", W / 2, 112);
         ctx.fillStyle = "#fde047";
-        ctx.fillText("虹橋疾風即將啟動 — 雙方移速提升", W / 2, 112);
+        ctx.fillText("虹橋疾風即將啟動 — 加速＋輕盈跳躍", W / 2, 112);
       }
     } else if (g.active) {
-      const colors = ["rgba(45,212,191,0.34)", "rgba(253,224,71,0.34)", "rgba(167,139,250,0.30)"];
-      for (let i = 0; i < 12; i++) {
-        const y = 140 + (i * 34) % 360;
-        const speed = 420 + (i % 3) * 110;
-        const x = ((timeSec * speed) + i * 210) % (W + 240) - 120;
+      const colors = ["rgba(45,212,191,0.36)", "rgba(253,224,71,0.36)", "rgba(167,139,250,0.32)"];
+      for (let i = 0; i < 14; i++) {
+        const y = 135 + (i * 31) % 370;
+        const speed = 460 + (i % 3) * 120;
+        const x = ((timeSec * speed) + i * 200) % (W + 240) - 120;
         ctx.strokeStyle = colors[i % colors.length];
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.moveTo(x, y);
-        ctx.lineTo(x + 95, y);
+        ctx.lineTo(x + 105, y);
         ctx.stroke();
       }
     }
-  } else if (g.kind === "sanctum_rune") {
-    const pulse = 0.72 + Math.sin(timeSec * 6) * 0.24;
-    const r = g.radius || 92;
-    const grad = ctx.createLinearGradient(g.x, GROUND_Y - 120, g.x, GROUND_Y);
-    grad.addColorStop(0, "rgba(251, 191, 36, 0)");
-    grad.addColorStop(1, `rgba(251, 191, 36, ${0.28 * pulse})`);
-    ctx.fillStyle = grad;
-    ctx.fillRect(g.x - r, GROUND_Y - 120, r * 2, 120);
+  } else if (g.kind === "sanctum_portals") {
+    const pxList = [g.x1 || 210, g.x2 || (W - 210)];
+    for (const px of pxList) {
+      const py = GROUND_Y - 58;
+      // Glowing outer spark ring (Sling-Ring style)
+      const grad = ctx.createRadialGradient(px, py, 10, px, py, 52);
+      grad.addColorStop(0, "rgba(251, 146, 60, 0.25)");
+      grad.addColorStop(0.65, "rgba(245, 158, 11, 0.14)");
+      grad.addColorStop(1, "rgba(245, 158, 11, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(px, py, 36, 56, 0, 0, Math.PI * 2);
+      ctx.fill();
 
-    ctx.strokeStyle = `rgba(251, 191, 36, ${0.92 * pulse})`;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.ellipse(g.x, GROUND_Y - 2, r, 14, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = `rgba(249, 115, 22, ${0.8 * pulse})`;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(g.x, GROUND_Y - 2, r * 0.56, 8, 0, 0, Math.PI * 2);
-    ctx.stroke();
+      ctx.strokeStyle = "#f97316";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.ellipse(px, py, 24, 48, 0, 0, Math.PI * 2);
+      ctx.stroke();
 
-    ctx.font = "900 12px 'Microsoft JhengHei', sans-serif";
-    ctx.textAlign = "center";
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = "#000";
-    ctx.strokeText("秘法法陣 (+生命 / 氣力)", g.x, GROUND_Y - 24);
-    ctx.fillStyle = "#fde68a";
-    ctx.fillText("秘法法陣 (+生命 / 氣力)", g.x, GROUND_Y - 24);
+      ctx.strokeStyle = "#fde68a";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([7, 5]);
+      ctx.lineDashOffset = -timeSec * 42;
+      ctx.beginPath();
+      ctx.ellipse(px, py, 28, 52, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.font = "900 11.5px 'Microsoft JhengHei', sans-serif";
+      ctx.textAlign = "center";
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#000";
+      ctx.strokeText("秘法傳送門", px, py - 62);
+      ctx.fillStyle = "#fde68a";
+      ctx.fillText("秘法傳送門", px, py - 62);
+    }
   }
   ctx.restore();
 }
